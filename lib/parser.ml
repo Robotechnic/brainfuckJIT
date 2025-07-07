@@ -93,9 +93,22 @@ let parse (code: string): Ast.ast =
     | None -> List.rev acc
     | Some (next_range, c) ->
       match c with
-      | '>' | '<' | '+' | '-' | '.' | ',' ->
+      | '>' | '<' ->
         let (range, count) = StringRange.consume_while c next_range in
-        aux range (char_to_ast c ((count + 1) mod 256) :: acc)
+        let count = (count + 1) mod 30000 in
+        if count = 0 then
+          aux range acc
+        else
+          aux range (char_to_ast c count :: acc)
+      | '+' | '-' ->
+        let (range, count) = StringRange.consume_while c next_range in
+        let count = (count + 1) mod 256 in
+        if count = 0 then
+          aux range acc
+        else
+          aux range (char_to_ast c count:: acc)
+      | '.' | ',' ->
+        aux next_range (char_to_ast c 1 :: acc)
       | '[' ->
         let (next_range, loop_range) = extract_loop_range next_range in
         let loop_ast = aux loop_range [] in
