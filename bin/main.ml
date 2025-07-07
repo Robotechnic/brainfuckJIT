@@ -43,6 +43,6 @@ let () =
       if options.asm_output then
         Format.printf "Compiled Instructions:@.%a@." Compiler.pp_program compiled;
       if options.use_jit then
-        Format.printf "JIT Compilation is not yet implemented.@.")
+        Compiler.output_c_file "asm_output.c" compiled)
     else
       Interpreter.interpret parsed

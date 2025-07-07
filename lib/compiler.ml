@@ -327,3 +327,26 @@ let compile (prog: Ast.ast) =
   ] in
   let body = aux prog in
   function_begin @ body @ function_end
+
+
+let output_c_file filename program =
+  let oc = open_out filename in
+  let fmt = Format.formatter_of_out_channel oc in
+  Format.fprintf fmt "#include <termios.h>@.";
+  Format.fprintf fmt "extern void bf(unsigned char *memory);@.";
+  Format.fprintf fmt "asm(R\"(";
+  Format.fprintf fmt "%a" pp_program (label "bf" :: program);
+  Format.fprintf fmt ")\");@.";
+  Format.fprintf fmt "int main()@[<v 1> {@,";
+  Format.fprintf fmt "unsigned char data[30000] = {0};@,";
+  Format.fprintf fmt "struct termios hold;@,";
+  Format.fprintf fmt "if (tcgetattr(0, &hold) == -1)@[<v 1> {@,";
+  Format.fprintf fmt "    return 1;@,";
+  Format.fprintf fmt "}@]@,";
+  Format.fprintf fmt "struct termios term = hold;@,";
+  Format.fprintf fmt "term.c_lflag &= ~ICANON;@,";
+  Format.fprintf fmt "tcsetattr(0, TCSANOW, &term);@,";
+  Format.fprintf fmt "bf(data);@,";
+  Format.fprintf fmt "tcsetattr(0, TCSANOW, &hold);@,";
+  Format.fprintf fmt "return 0;@,";
+  Format.fprintf fmt "}@]@.";
