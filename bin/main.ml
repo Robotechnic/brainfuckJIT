@@ -2,11 +2,18 @@ let usage = "Usage: brainfuckCompiler [options] <file>"
 
 type options = {
   mutable input_file: string option;
+  mutable ast_output: bool;
+  mutable asm_output: bool;
+  mutable use_jit: bool;
 }
 
 let parse_args () =
-  let options = { input_file = None } in
-  let speclist = [] in
+  let options = { input_file = None; ast_output = false; asm_output = false; use_jit = false } in
+  let speclist = [
+    ("-a", Arg.Bool (fun v -> options.ast_output <- v), "Print compiler output instead of interpreting it");
+    ("-c", Arg.Bool (fun v -> options.asm_output <- v), "Print assembly output instead of interpreting it");
+    ("-jit", Arg.Bool (fun v -> options.use_jit <- v), "Use JIT compilation instead of interpreting");
+  ] in
   Arg.parse
     speclist
     (fun arg ->
@@ -27,5 +34,15 @@ let () =
   match options.input_file with
   | None -> prerr_endline "No input file specified."; exit 1
   | Some file -> 
-    Parser.parse_file file
-    |> Interpreter.interpret;
+    let open BrainfuckCompiler in
+    let parsed = Parser.parse_file file in
+    if options.ast_output then
+      Format.printf "AST:@.%a@." Ast.pp parsed
+    else if options.use_jit || options.asm_output then (
+      let compiled = Compiler.compile parsed in
+      if options.asm_output then
+        Format.printf "Compiled Instructions:@.%a@." Compiler.pp_program compiled;
+      if options.use_jit then
+        Format.printf "JIT Compilation is not yet implemented.@.")
+    else
+      Interpreter.interpret parsed
