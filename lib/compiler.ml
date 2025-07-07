@@ -40,11 +40,11 @@ type instr =
   | Mov of value * value
   | Add of scale option * value * value
   | Sub of scale option * value * value
+  | Cmp of scale option * value * value
   | Push of value
   | Pop of value
   | Call of value
   | Ret
-  | Cmp of value * value
   | Lea of reg * memory_address
   | Label of string
   | Jmp of string
@@ -180,8 +180,8 @@ let pp_instr fmt = function
         | ZERO -> "jz"
       in
       Format.fprintf fmt "%s %s" cond_str value
-  | Cmp (lop, rop) ->
-      Format.fprintf fmt "cmp %a, %a" pp_value lop pp_value rop
+  | Cmp (scale, lop, rop) ->
+      Format.fprintf fmt "cmp%s %a, %a" (scale_to_suffix scale) pp_value lop pp_value rop
   | Lea (reg, addr) ->
       Format.fprintf fmt "lea %a, %a" pp_reg reg pp_memory_address addr
   | Syscall -> Format.fprintf fmt "syscall"
@@ -238,13 +238,13 @@ let jmp value = Jmp value
 
 let jcc cond value = Jcc (cond, value)
 
-let cmp lop rop =
+let cmp ?scale lop rop =
   match lop, rop with
   | Reg _, Reg _
   | Reg _, Mem _
   | Mem _, Reg _
   | Imm _, Reg _
-  | Imm _, Mem _ -> Cmp (lop, rop)
+  | Imm _, Mem _ -> Cmp (scale, lop, rop)
   | _ -> failwith "Invalid CMP instruction"
 
 let lea reg addr = Lea (reg, addr)
@@ -261,29 +261,30 @@ let fresh_label =
     incr counter;
     label
 
-let pointer_reg = make_memory_address ~offset:(Reg R12) (Reg RSI)
+let pointer = Reg R12
+let pointer_addr = make_memory_address ~offset:(Reg R12) (Reg RSI)
 
 let compile (prog: Ast.ast) =
   let rec aux = function
     | Ast.Add n ->
-        [ add ~scale:Byte (Imm n) pointer_reg ]
+        [ add ~scale:Byte (Imm n) pointer_addr ]
     | Ast.Sub n ->
-        [ sub ~scale:Byte (Imm n) pointer_reg ]
+        [ sub ~scale:Byte (Imm n) pointer_addr ]
     | Ast.Left n ->
       let left_label = fresh_label () in
       [
-        sub ~scale:Qword (Imm n) (Reg RSI);
+        sub ~scale:Qword (Imm n) pointer;
         jcc GREATER_EQUAL left_label;
-        add ~scale:Qword (Imm 30000) (Reg RSI); (* wrap around if negative *)
+        add ~scale:Qword (Imm 30000) pointer; (* wrap around if negative *)
         label left_label;
       ]
     | Ast.Right n ->
       let right_label = fresh_label () in
       [
-        add ~scale:Qword (Imm n) (Reg RSI);
-        cmp (Imm 30000) (Reg RSI);
+        add ~scale:Qword (Imm n) pointer;
+        cmp ~scale:Qword (Imm 30000) pointer;
         jcc LESS right_label;
-        sub ~scale:Qword (Imm 30000) (Reg RSI); (* wrap around if exceeds 30000 *)
+        sub ~scale:Qword (Imm 30000) pointer; (* wrap around if exceeds 30000 *)
         label right_label;
       ]
     | Ast.Output ->
@@ -308,15 +309,14 @@ let compile (prog: Ast.ast) =
       let body = List.flatten (List.map aux body) in
       [
         label start_label;
-        cmp pointer_reg (Imm 0);
-        jcc EQUAL start_label;
+        cmp ~scale:Byte (Imm 0) pointer_addr;
+        jcc EQUAL end_label;
       ] 
       @ body
       @ [
         jmp start_label;
         label end_label;
       ]
-    | _ -> []
   in
   let function_begin = [
     mov (Reg RDI) (Reg RSI);
