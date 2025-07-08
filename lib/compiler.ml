@@ -90,7 +90,10 @@ let compile_output prev_io =
       mov (Imm 1) (Reg RAX); (* syscall number for sys_write *)
       mov (Imm 1) (Reg RDI); (* file descriptor 1 (stdout) *)
     ]
-  | Ast.IoOutput -> []) @ [syscall ()], Ast.IoOutput
+  | Ast.IoOutput -> []) @ [
+    lea RSI pointer_addr;
+    syscall ()
+  ], Ast.IoOutput
   
 let compile_input prev_io =
   (match prev_io with
@@ -104,7 +107,10 @@ let compile_input prev_io =
       mov (Imm 0) (Reg RAX); (* syscall number for sys_read *)
       mov (Imm 0) (Reg RDI); (* file descriptor 0 (stdin) *)
     ]
-  | Ast.IoInput -> []) @ [syscall ()], Ast.IoInput
+  | Ast.IoInput -> []) @ [
+    lea RSI pointer_addr;
+    syscall ()
+  ], Ast.IoInput
 
 
 let compile (prog: Ast.ast) =
@@ -151,7 +157,7 @@ let compile (prog: Ast.ast) =
       ], (count, check_overflow, Ast.join_io last_io prev_io)
   in
   let function_begin = [
-    mov (Reg RDI) (Reg RSI);
+    mov (Reg RDI) (Reg R11);
     mov (Imm 0) (Reg R12);
   ] in
   let function_end = [

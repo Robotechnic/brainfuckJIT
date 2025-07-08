@@ -256,7 +256,7 @@ module ATTPrinter = struct
     | Cmp (scale, lop, rop) ->
         Format.fprintf fmt "cmp%s %a, %a" (scale_to_suffix scale) pp_value lop pp_value rop
     | Lea (reg, addr) ->
-        Format.fprintf fmt "lea %a, %a" pp_reg reg pp_memory_address addr
+        Format.fprintf fmt "lea %a, %a" pp_memory_address addr pp_reg reg
     | Syscall -> Format.fprintf fmt "syscall"
     | Anotation formater -> Format.fprintf fmt "# %a" formater ()
 
