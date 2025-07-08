@@ -211,13 +211,20 @@ module ATTPrinter = struct
   | R13B -> Format.fprintf fmt "%%r13b"
   | R14B -> Format.fprintf fmt "%%r14b"
   | R15B -> Format.fprintf fmt "%%r15b"
-  let rec pp_memory_address fmt { base; offset; scale=_} =
+
+  let scale_to_size = function
+    | Byte -> "1"
+    | Word -> "2"
+    | Dword -> "4"
+    | Qword -> "8"
+
+  let rec pp_memory_address fmt { base; offset; scale} =
     match offset with
     | None -> Format.fprintf fmt "(%a)" pp_value base
     | Some off ->
         match off with
-        | Reg r -> Format.fprintf fmt "(%a, %a)" pp_value base pp_reg r
-        | Imm n -> Format.fprintf fmt "%d(%a)" n pp_value base
+        | Reg _
+        | Imm _ -> Format.fprintf fmt "(%a, %a, %s)" pp_value base pp_value off (scale_to_size scale)
         | _ -> assert false
       
   and pp_value fmt = function
