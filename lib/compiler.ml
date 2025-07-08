@@ -1,5 +1,18 @@
 open Asm
 
+(*
+Registers used:
+- RAX: Syscall id
+- RDI: File descriptor (0 for stdin, 1 for stdout)
+- RSI: Pointer to the memory address for input/output
+- RDX: Number of bytes to read/write
+
+- R12: Index to the current cell (memory address)
+- R13: Temporary register for calculations
+- R14: Base address of the memory (used for pointer arithmetic)
+
+*)
+
 let fresh_label =
   let counter = ref 0 in
   fun () ->
@@ -46,9 +59,7 @@ let compile_left_instr count check_overflow n =
       ]
   | WrapAround ->
       [
-        mov (Imm (30000)) (Reg R13);
-        sub ~scale:Qword (Imm n) (Reg R13);
-        add ~scale:Qword (Reg R13) pointer; (* wrap around because we know it will be negative *)
+        add ~scale:Qword (Imm (30000 - n)) pointer; (* wrap around because we know it will be negative *)
       ]
   | Nothing ->
       [
@@ -69,9 +80,7 @@ let compile_right_instr count check_overflow n =
     ]
   | WrapAround ->
     [
-      mov (Imm (-30000)) (Reg R13);
-      add ~scale:Qword (Imm n) (Reg R13);
-      add ~scale:Qword (Reg R13) pointer; (* wrap around because we know it will exceed 30000 *)
+      add ~scale:Qword (Imm (30000 - n)) pointer; (* wrap around because we know it will exceed 30000 *)
     ]
   | Nothing ->
     [
