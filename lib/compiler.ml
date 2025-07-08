@@ -264,6 +264,7 @@ let fresh_label =
 let pointer = Reg R12
 let pointer_addr = make_memory_address ~offset:(Reg R12) (Reg RSI)
 
+
 let compile (prog: Ast.ast) =
   let rec aux = function
     | Ast.Add n ->
@@ -301,9 +302,9 @@ let compile (prog: Ast.ast) =
           mov (Imm 1) (Reg RDX); (* number of bytes to read *)
           syscall ();
         ]
-    | Ast.Program instrs ->
+    | Ast.Program (_,instrs) ->
       List.flatten (List.map aux instrs)
-    | Ast.Loop body ->
+    | Ast.Loop (_,_,body) ->
       let start_label = fresh_label () in
       let end_label = start_label ^ "_end" in
       let body = List.flatten (List.map aux body) in
