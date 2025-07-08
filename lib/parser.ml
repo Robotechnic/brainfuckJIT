@@ -33,17 +33,24 @@ end = struct
         String.get range.buff range.start
       )
   
-  let consume_while char range =
-    let rec aux r count =
-      if is_empty r then (r, count)
-      else if String.get r.buff r.start = char then
-        aux { r with start = r.start + 1 } (count + 1)
-      else (r, count) in
-    aux range 0
-  
+  let is_bf = function
+    | '>' | '<' | '+' | '-' | '.' | ',' | '[' | ']' -> true
+    | _ -> false
+
   let seek range =
     if is_empty range then None
     else Some (String.get range.buff range.start)
+
+  let consume_while char range =
+    let rec aux r count =
+      match seek r with
+      | None -> (r, count)
+      | Some c when c = char ->
+        aux { r with start = r.start + 1 } (count + 1)
+      | Some c when not (is_bf c) ->
+        aux { r with start = r.start + 1 } count
+      | _ -> (r, count) in
+    aux range 0
 
   let start range = range.start
   let end_ range = range.end_
@@ -87,38 +94,64 @@ let char_to_ast (c: char) (count: int): Ast.ast =
   | _ -> raise (Invalid_argument ("char_to_ast: unknown character '" ^ String.make 1 c ^ "'"))
     
 
+let (+:) a b = match (a, b) with
+  | (Ast.Unknown n1, n) -> Ast.Unknown (n1 + n)
+  | _ -> a
+
+let (-:) a b = match (a, b) with
+  | (Ast.Unknown n1, n) -> Ast.Unknown (n1 - n)
+  | _ -> a
+
+let as_int = function
+  | Ast.Unknown n -> n
+  | _ -> 0
+
 let parse (code: string): Ast.ast =
-  let rec aux range acc =
+  let rec aux range ((prog, balance, max_amplitude) as acc) =
     match StringRange.consume range with
-    | None -> List.rev acc
+    | None -> List.rev prog, balance, max_amplitude
     | Some (next_range, c) ->
       match c with
       | '>' | '<' ->
         let (range, count) = StringRange.consume_while c next_range in
         let count = (count + 1) mod 30000 in
+        let balance = if c = '>' then balance +: count else balance -: count in
+        let max_amplitude = if abs @@ as_int balance >= abs max_amplitude then as_int balance else max_amplitude in
         if count = 0 then
           aux range acc
         else
-          aux range (char_to_ast c count :: acc)
+          aux range (char_to_ast c count :: prog, balance, max_amplitude)
       | '+' | '-' ->
         let (range, count) = StringRange.consume_while c next_range in
         let count = (count + 1) mod 256 in
         if count = 0 then
           aux range acc
         else
-          aux range (char_to_ast c count:: acc)
+          aux range (char_to_ast c count:: prog, balance, max_amplitude)
       | '.' | ',' ->
-        aux next_range (char_to_ast c 1 :: acc)
+        aux next_range (char_to_ast c 1 :: prog, balance, max_amplitude)
       | '[' ->
         let (next_range, loop_range) = extract_loop_range next_range in
-        let loop_ast = aux loop_range [] in
-        aux next_range (Ast.Loop loop_ast :: acc)
+        let (loop_ast, loop_balance, loop_max_amplitude) = aux loop_range ([], Ast.Unknown 0, 0) in
+        let new_balance = match balance, loop_balance with
+          | Ast.Unknown n1, Ast.Unknown n2 -> Ast.Unknown (n1 + n2)
+          | Ast.Balanced, _ -> loop_balance
+          | _, Ast.Balanced -> balance
+          | _ -> Ast.Unbalanced in
+        let loop_balance = match loop_balance with
+          | Ast.Unknown n when n = 0 -> Ast.Balanced
+          | Ast.Unbalanced
+          | Ast.Unknown _ -> Ast.Unbalanced
+          | _ -> loop_balance in
+        let max_amplitude = if abs @@ loop_max_amplitude >= abs max_amplitude then loop_max_amplitude else max_amplitude in
+        aux next_range (Ast.Loop (loop_balance, loop_max_amplitude, loop_ast) :: prog, new_balance, max_amplitude)
       | ']' ->
         raise (Invalid_argument "parse: unmatched ']' found")
       | _ -> aux next_range acc
   in
   let initial_range = StringRange.create ~start:0 code in
-  Ast.Program (aux initial_range [])
+  let (prog, _, max_amplitude) = aux initial_range ([],Ast.Unknown 0,0) in
+  Ast.Program (max_amplitude, prog)
 
 let parse_file (filename: string): Ast.ast =
   let ic = open_in filename in
