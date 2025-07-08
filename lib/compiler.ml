@@ -271,10 +271,6 @@ type overflow_strategy =
   | WrapAround
   | Nothing
 
-type prev_io =
-  | NoIO
-  | Output
-  | Input
 
 let overflow_strategy check_overflow count n =
   let count = count mod 30000 in
@@ -340,30 +336,30 @@ let compile_right_instr count check_overflow n =
 
 let compile_output prev_io =
   (match prev_io with
-  | NoIO -> [
+  | Ast.NoIO -> [
       mov (Imm 1) (Reg RAX); (* syscall number for sys_write *)
       mov (Imm 1) (Reg RDI); (* file descriptor 1 (stdout) *)
       mov (Imm 1) (Reg RDX); (* number of bytes to write *)
     ]
-  | Input -> [
+  | Ast.IoInput -> [
       mov (Imm 1) (Reg RAX); (* syscall number for sys_write *)
       mov (Imm 1) (Reg RDI); (* file descriptor 1 (stdout) *)
     ]
-  | Output -> []) @ [syscall ()], Output
+  | Ast.IoOutput -> []) @ [syscall ()], Ast.IoOutput
   
 let compile_input prev_io =
   (match prev_io with
-  | NoIO -> [
+  | Ast.NoIO -> [
       mov (Imm 0) (Reg RAX); (* syscall number for sys_read *)
       mov (Imm 0) (Reg RDI); (* file descriptor 0 (stdin) *)
       mov (Imm 1) (Reg RDX); (* number of bytes to read *)
     ]
-  | Input -> [
+  | Ast.IoOutput -> [
       mov (Imm 0) (Reg RAX); (* syscall number for sys_read *)
       mov (Imm 0) (Reg RDI); (* file descriptor 0 (stdin) *)
     ]
-  | Output -> []) @ [syscall ()], Input
-  
+  | Ast.IoInput -> []) @ [syscall ()], Ast.IoInput
+
 
 let compile (prog: Ast.ast) =
   let rec aux ((count, check_overflow, prev_io) as acc) = function
@@ -382,15 +378,19 @@ let compile (prog: Ast.ast) =
         let (input_instr, new_prev_io) = compile_input prev_io in
         input_instr, (count, check_overflow, new_prev_io)
     | Ast.Program (_,instrs) ->
-      List.flatten (List.map (fun el -> fst @@ aux (0, false, NoIO) el) instrs), acc
-    | Ast.Loop (balance, _, body) ->
+      let (body, _, _, _) = List.fold_left (fun (body, count, check_overflow, prev_io) element ->
+        let (new_body, (new_count, new_overflow, new_prev_io)) = aux (count, check_overflow, prev_io) element in
+        (body @ new_body, new_count, new_overflow || check_overflow, new_prev_io)
+      ) ([], count, check_overflow, Ast.NoIO) instrs in
+      body, (count, check_overflow, prev_io)
+    | Ast.Loop (balance, _, last_io, body) ->
       let start_label = fresh_label () in
       let end_label = start_label ^ "_end" in
       let check_overflow = check_overflow || should_check_overflow balance in
       let (body, _, _, _) = List.fold_left (fun (body, count, check_overflow, prev_io) element -> 
         let (new_body, (new_count, new_overflow, prev_io)) = aux (count, check_overflow, prev_io) element in
         (body @ new_body, new_count, new_overflow, prev_io)
-      ) ([], count, check_overflow, NoIO) body in
+      ) ([], count, check_overflow, Ast.join_io last_io prev_io) body in
       [
         label start_label;
         cmp ~scale:Byte (Imm 0) pointer_addr;
@@ -400,7 +400,7 @@ let compile (prog: Ast.ast) =
       @ [
         jmp start_label;
         label end_label;
-      ], (count, check_overflow, NoIO)
+      ], (count, check_overflow, last_io)
   in
   let function_begin = [
     mov (Reg RDI) (Reg RSI);
@@ -409,7 +409,7 @@ let compile (prog: Ast.ast) =
   let function_end = [
     ret ();
   ] in
-  let (body, _) = aux (0, false, NoIO) prog in
+  let (body, _) = aux (0, false, Ast.NoIO) prog in
   function_begin @ body @ function_end
 
 

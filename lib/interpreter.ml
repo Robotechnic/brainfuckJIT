@@ -28,7 +28,7 @@ let interpret bf =
         let c = get1char () in
         memory.(pointer) <- Char.code c;
         pointer
-    | Ast.Loop (_,_,stmts) ->
+    | Ast.Loop (_,_,_,stmts) ->
         let rec loop ptr =
           if memory.(ptr) <> 0 then
             let new_ptr = List.fold_left exec ptr stmts in

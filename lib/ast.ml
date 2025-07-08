@@ -3,10 +3,25 @@ type balance =
   | Unbalanced
   | Unknown of int
 
+type io =
+  | NoIO
+  | IoOutput
+  | IoInput
+
+let join_io a b =
+  if a = b then a
+  else NoIO
+
 let pp_balance fmt = function
   | Balanced -> Format.fprintf fmt "balanced"
   | Unbalanced -> Format.fprintf fmt "unbalanced"
   | Unknown n -> Format.fprintf fmt "unknown %d" n
+
+
+let pp_io fmt = function
+  | NoIO -> Format.fprintf fmt "NoIO"
+  | IoOutput -> Format.fprintf fmt "Output"
+  | IoInput -> Format.fprintf fmt "Input"
 
 type ast =
   | Program of int * ast list
@@ -14,7 +29,7 @@ type ast =
   | Right of int
   | Add of int
   | Sub of int
-  | Loop of balance * int * ast list
+  | Loop of balance * int * io * ast list
   | Input
   | Output
 
@@ -28,10 +43,11 @@ let rec pp fmt ast =
   | Right n -> Format.fprintf fmt "Right %d" n
   | Add n -> Format.fprintf fmt "Add %d" n
   | Sub n -> Format.fprintf fmt "Sub %d" n
-  | Loop (balance, max_amplitude, stmts) ->
-      Format.fprintf fmt "@[<v 4>Loop (%a, %d):@,%a@]"
+  | Loop (balance, max_amplitude, last_io, stmts) ->
+      Format.fprintf fmt "@[<v 4>Loop (%a, %d) -> %a:@,%a@]"
         pp_balance balance
         max_amplitude
+        pp_io last_io
         (Format.pp_print_list ~pp_sep:Format.pp_print_cut pp) stmts
   | Input -> Format.fprintf fmt "Input"
   | Output -> Format.fprintf fmt "Output"
