@@ -3,16 +3,18 @@ let usage = "Usage: brainfuckCompiler [options] <file>"
 type options = {
   mutable input_file: string option;
   mutable ast_output: bool;
-  mutable asm_output: bool;
+  mutable intel_output: bool;
+  mutable att_output: bool;
   mutable use_jit: bool;
   mutable optimise: bool;
 }
 
 let parse_args () =
-  let options = { input_file = None; ast_output = false; asm_output = false; use_jit = false; optimise = false } in
+  let options = { input_file = None; ast_output = false; intel_output = false; att_output = false; use_jit = false; optimise = false } in
   let speclist = [
     ("-a", Arg.Bool (fun v -> options.ast_output <- v), "Print compiler output instead of interpreting it");
-    ("-c", Arg.Bool (fun v -> options.asm_output <- v), "Print assembly output instead of interpreting it");
+    ("-intel", Arg.Bool (fun v -> options.intel_output <- v), "Print assembly output instead of interpreting it");
+    ("-att", Arg.Bool (fun v -> options.att_output <- v), "Print assembly output in AT&T syntax instead of Intel syntax");
     ("-jit", Arg.Bool (fun v -> options.use_jit <- v), "Use JIT compilation instead of interpreting");
     ("-O", Arg.Bool (fun v -> options.optimise <- v), "Enable optimisations");
   ] in
@@ -45,11 +47,13 @@ let () =
     in
     if options.ast_output then
       Format.printf "AST:@.%a@." Ast.pp parsed
-    else if options.use_jit || options.asm_output then (
+    else if options.use_jit || options.att_output || options.intel_output then (
       let compiled = Compiler.compile parsed in
-      if options.asm_output then
-        Format.printf "Compiled Instructions:@.%a@." Compiler.pp_program compiled;
-      if options.use_jit then
+      if options.att_output then
+        Format.printf "Compiled Instructions (AT & T syntax):@.%a@." Asm.ATTPrinter.pp_program compiled
+      else if options.intel_output then
+        Format.printf "Compiled Instructions (Intel syntax):@.%a@." Asm.IntelPrinter.pp_program compiled
+      else if options.use_jit then
         Compiler.output_c_file "asm_output.c" compiled)
     else
       Interpreter.interpret parsed
