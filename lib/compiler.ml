@@ -8,7 +8,7 @@ let fresh_label =
     label
 
 let pointer = Reg R12
-let pointer_addr = make_memory_address (Reg R11) ~offset:(Reg R12) Byte
+let pointer_addr = make_memory_address (Reg R14) ~offset:(Reg R12) Byte
 
 type overflow_strategy =
   | Check
@@ -130,7 +130,7 @@ let compile (prog: Ast.ast) =
         let (input_instr, new_prev_io) = compile_input prev_io in
         input_instr, (count, check_overflow, new_prev_io)
     | Ast.ZeroCell ->
-        [ mov (Imm 0) pointer_addr ], (count, check_overflow, prev_io)
+        [ mov ~scale:Byte (Imm 0) pointer_addr ], (count, check_overflow, prev_io)
     | Ast.Program (_,instrs) ->
       let (body, _, _, _) = List.fold_left (fun (body, count, check_overflow, prev_io) element ->
         let (new_body, (new_count, new_overflow, new_prev_io)) = aux (count, check_overflow, prev_io) element in
@@ -157,7 +157,7 @@ let compile (prog: Ast.ast) =
       ], (count, check_overflow, Ast.join_io last_io prev_io)
   in
   let function_begin = [
-    mov (Reg RDI) (Reg R11);
+    mov (Reg RDI) (Reg R14);
     mov (Imm 0) (Reg R12);
   ] in
   let function_end = [

@@ -37,7 +37,7 @@ type condition =
 
 
 type instr =
-  | Mov of value * value
+  | Mov of scale option * value * value
   | Add of scale option * value * value
   | Sub of scale option * value * value
   | Cmp of scale option * value * value
@@ -82,13 +82,13 @@ let make_memory_address ?offset base scale =
   else
     Mem { base; offset; scale }
 
-let mov src dst =
+let mov ?scale src dst =
   match src, dst with
   | Reg _, Reg _
   | Reg _, Mem _
   | Mem _, Reg _
   | Imm _, Reg _
-  | Imm _, Mem _ -> Mov (src, dst)
+  | Imm _, Mem _ -> Mov (scale, src, dst)
   | _ -> failwith "Invalid MOV instruction"
 
 let add ?scale src dst =
@@ -240,7 +240,7 @@ module ATTPrinter = struct
     | None -> ""
 
   let pp_instr fmt = function
-    | Mov (src, dst) -> Format.fprintf fmt "mov %a, %a" pp_value src pp_value dst
+    | Mov (scale, src, dst) -> Format.fprintf fmt "mov%s %a, %a" (scale_to_suffix scale) pp_value src pp_value dst
     | Add (scale, src, dst) -> Format.fprintf fmt "add%s %a, %a" (scale_to_suffix scale) pp_value src pp_value dst
     | Sub (scale, src, dst) -> Format.fprintf fmt "sub%s %a, %a" (scale_to_suffix scale) pp_value src pp_value dst
     | Push value -> Format.fprintf fmt "push %a" pp_value value
@@ -357,7 +357,7 @@ module IntelPrinter = struct
   
   
   let pp_instr fmt = function
-    | Mov (src, dst) -> (
+    | Mov (_, src, dst) -> (
       Format.fprintf fmt "mov %a, %a" pp_value dst pp_value src
     )
     | Add (_, src, dst) -> Format.fprintf fmt "add %a, %a" pp_value dst pp_value src
