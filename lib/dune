@@ -1,6 +1,6 @@
 (library
  (name brainfuckCompiler)
  (wrapped true)
- (modules parser ast interpreter compiler)
+ (modules parser ast interpreter compiler optimisation)
  (libraries
   unix))

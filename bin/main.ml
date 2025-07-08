@@ -5,14 +5,16 @@ type options = {
   mutable ast_output: bool;
   mutable asm_output: bool;
   mutable use_jit: bool;
+  mutable optimise: bool;
 }
 
 let parse_args () =
-  let options = { input_file = None; ast_output = false; asm_output = false; use_jit = false } in
+  let options = { input_file = None; ast_output = false; asm_output = false; use_jit = false; optimise = false } in
   let speclist = [
     ("-a", Arg.Bool (fun v -> options.ast_output <- v), "Print compiler output instead of interpreting it");
     ("-c", Arg.Bool (fun v -> options.asm_output <- v), "Print assembly output instead of interpreting it");
     ("-jit", Arg.Bool (fun v -> options.use_jit <- v), "Use JIT compilation instead of interpreting");
+    ("-O", Arg.Bool (fun v -> options.optimise <- v), "Enable optimisations");
   ] in
   Arg.parse
     speclist
@@ -36,6 +38,11 @@ let () =
   | Some file -> 
     let open BrainfuckCompiler in
     let parsed = Parser.parse_file file in
+    let parsed = if options.optimise then
+      Optimisation.optimise parsed
+    else
+      parsed
+    in
     if options.ast_output then
       Format.printf "AST:@.%a@." Ast.pp parsed
     else if options.use_jit || options.asm_output then (
