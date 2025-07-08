@@ -49,6 +49,7 @@ type instr =
   | Label of string
   | Jmp of string
   | Jcc of condition * string
+  | Anotation of (Format.formatter -> unit -> unit) 
   | Syscall
 
 (* AT&T assembly syntax pretty-printer *)
@@ -185,6 +186,7 @@ let pp_instr fmt = function
   | Lea (reg, addr) ->
       Format.fprintf fmt "lea %a, %a" pp_reg reg pp_memory_address addr
   | Syscall -> Format.fprintf fmt "syscall"
+  | Anotation formater -> Format.fprintf fmt "# %a" formater ()
 
 let pp_program fmt program =
   Format.fprintf fmt "@[<v>%a@]"
@@ -264,14 +266,37 @@ let fresh_label =
 let pointer = Reg R12
 let pointer_addr = make_memory_address ~offset:(Reg R12) (Reg RSI)
 
+type overflow_strategy =
+  | Check
+  | WrapAround
+  | Nothing
 
-let compile (prog: Ast.ast) =
-  let rec aux = function
-    | Ast.Add n ->
-        [ add ~scale:Byte (Imm n) pointer_addr ]
-    | Ast.Sub n ->
-        [ sub ~scale:Byte (Imm n) pointer_addr ]
-    | Ast.Left n ->
+type prev_io =
+  | NoIO
+  | Output
+  | Input
+
+let overflow_strategy check_overflow count n =
+  let count = count mod 30000 in
+  if not check_overflow then
+    if count + n < 0 then
+      WrapAround
+    else if count + n > 299999 then
+      WrapAround
+    else
+      Nothing
+  else
+    Check
+
+let should_check_overflow = function
+  | Ast.Balanced -> false
+  | _ -> true
+
+
+let compile_left_instr count check_overflow n =
+  let strategy = overflow_strategy check_overflow count (-n) in
+  match strategy with
+  | Check ->
       let left_label = fresh_label () in
       [
         sub ~scale:Qword (Imm n) pointer;
@@ -279,35 +304,93 @@ let compile (prog: Ast.ast) =
         add ~scale:Qword (Imm 30000) pointer; (* wrap around if negative *)
         label left_label;
       ]
-    | Ast.Right n ->
-      let right_label = fresh_label () in
+  | WrapAround ->
       [
-        add ~scale:Qword (Imm n) pointer;
-        cmp ~scale:Qword (Imm 30000) pointer;
-        jcc LESS right_label;
-        sub ~scale:Qword (Imm 30000) pointer; (* wrap around if exceeds 30000 *)
-        label right_label;
+        mov (Imm (30000)) (Reg R13);
+        sub ~scale:Qword (Imm n) (Reg R13);
+        add ~scale:Qword (Reg R13) pointer; (* wrap around because we know it will be negative *)
       ]
+  | Nothing ->
+      [
+        sub ~scale:Qword (Imm n) pointer;
+      ]
+
+let compile_right_instr count check_overflow n =
+  let strategy = overflow_strategy check_overflow count n in
+  match strategy with
+  | Check ->
+    let right_label = fresh_label () in
+    [
+      add ~scale:Qword (Imm n) pointer;
+      cmp ~scale:Qword (Imm 30000) pointer;
+      jcc LESS right_label;
+      sub ~scale:Qword (Imm 30000) pointer; (* wrap around if exceeds 30000 *)
+      label right_label;
+    ]
+  | WrapAround ->
+    [
+      mov (Imm (-30000)) (Reg R13);
+      add ~scale:Qword (Imm n) (Reg R13);
+      add ~scale:Qword (Reg R13) pointer; (* wrap around because we know it will exceed 30000 *)
+    ]
+  | Nothing ->
+    [
+      add ~scale:Qword (Imm n) pointer;
+    ]
+
+let compile_output prev_io =
+  (match prev_io with
+  | NoIO -> [
+      mov (Imm 1) (Reg RAX); (* syscall number for sys_write *)
+      mov (Imm 1) (Reg RDI); (* file descriptor 1 (stdout) *)
+      mov (Imm 1) (Reg RDX); (* number of bytes to write *)
+    ]
+  | Input -> [
+      mov (Imm 1) (Reg RAX); (* syscall number for sys_write *)
+      mov (Imm 1) (Reg RDI); (* file descriptor 1 (stdout) *)
+    ]
+  | Output -> []) @ [syscall ()], Output
+  
+let compile_input prev_io =
+  (match prev_io with
+  | NoIO -> [
+      mov (Imm 0) (Reg RAX); (* syscall number for sys_read *)
+      mov (Imm 0) (Reg RDI); (* file descriptor 0 (stdin) *)
+      mov (Imm 1) (Reg RDX); (* number of bytes to read *)
+    ]
+  | Input -> [
+      mov (Imm 0) (Reg RAX); (* syscall number for sys_read *)
+      mov (Imm 0) (Reg RDI); (* file descriptor 0 (stdin) *)
+    ]
+  | Output -> []) @ [syscall ()], Input
+  
+
+let compile (prog: Ast.ast) =
+  let rec aux ((count, check_overflow, prev_io) as acc) = function
+    | Ast.Add n ->
+        [ add ~scale:Byte (Imm n) pointer_addr ], acc
+    | Ast.Sub n ->
+        [ sub ~scale:Byte (Imm n) pointer_addr ], acc
+    | Ast.Left n ->
+      compile_left_instr count check_overflow n, (count - n, check_overflow, prev_io)
+    | Ast.Right n ->
+      compile_right_instr count check_overflow n, (count + n, check_overflow, prev_io)
     | Ast.Output ->
-        [
-          mov (Imm 1) (Reg RAX); (* syscall number for sys_write *)
-          mov (Imm 1) (Reg RDI); (* file descriptor 1 (stdout) *)
-          mov (Imm 1) (Reg RDX); (* number of bytes to write *)
-          syscall ();
-        ]
+        let (output_instr, new_prev_io) = compile_output prev_io in
+        output_instr, (count, check_overflow, new_prev_io)
     | Ast.Input ->
-        [
-          mov (Imm 0) (Reg RAX); (* syscall number for sys_read *)
-          mov (Imm 0) (Reg RDI); (* file descriptor 0 (stdin) *)
-          mov (Imm 1) (Reg RDX); (* number of bytes to read *)
-          syscall ();
-        ]
+        let (input_instr, new_prev_io) = compile_input prev_io in
+        input_instr, (count, check_overflow, new_prev_io)
     | Ast.Program (_,instrs) ->
-      List.flatten (List.map aux instrs)
-    | Ast.Loop (_,_,body) ->
+      List.flatten (List.map (fun el -> fst @@ aux (0, false, NoIO) el) instrs), acc
+    | Ast.Loop (balance, _, body) ->
       let start_label = fresh_label () in
       let end_label = start_label ^ "_end" in
-      let body = List.flatten (List.map aux body) in
+      let check_overflow = check_overflow || should_check_overflow balance in
+      let (body, _, _, _) = List.fold_left (fun (body, count, check_overflow, prev_io) element -> 
+        let (new_body, (new_count, new_overflow, prev_io)) = aux (count, check_overflow, prev_io) element in
+        (body @ new_body, new_count, new_overflow, prev_io)
+      ) ([], count, check_overflow, NoIO) body in
       [
         label start_label;
         cmp ~scale:Byte (Imm 0) pointer_addr;
@@ -317,7 +400,7 @@ let compile (prog: Ast.ast) =
       @ [
         jmp start_label;
         label end_label;
-      ]
+      ], (count, check_overflow, NoIO)
   in
   let function_begin = [
     mov (Reg RDI) (Reg RSI);
@@ -326,7 +409,7 @@ let compile (prog: Ast.ast) =
   let function_end = [
     ret ();
   ] in
-  let body = aux prog in
+  let (body, _) = aux (0, false, NoIO) prog in
   function_begin @ body @ function_end
 
 
