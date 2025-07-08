@@ -5,12 +5,16 @@ type balance =
 
 type io =
   | NoIO
+  | MixedIO
   | IoOutput
   | IoInput
 
 let join_io a b =
-  if a = b then a
-  else NoIO
+  match (a, b) with
+  | a,b when a = b -> a
+  | NoIO, _
+  | _, NoIO -> NoIO
+  | _ -> MixedIO
 
 let pp_balance fmt = function
   | Balanced -> Format.fprintf fmt "balanced"
@@ -22,6 +26,7 @@ let pp_io fmt = function
   | NoIO -> Format.fprintf fmt "NoIO"
   | IoOutput -> Format.fprintf fmt "Output"
   | IoInput -> Format.fprintf fmt "Input"
+  | MixedIO -> Format.fprintf fmt "Mixed"
 
 type ast =
   | Program of int * ast list

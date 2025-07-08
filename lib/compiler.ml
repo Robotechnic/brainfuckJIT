@@ -341,7 +341,8 @@ let compile_output prev_io =
       mov (Imm 1) (Reg RDI); (* file descriptor 1 (stdout) *)
       mov (Imm 1) (Reg RDX); (* number of bytes to write *)
     ]
-  | Ast.IoInput -> [
+  | Ast.IoInput 
+  | Ast.MixedIO -> [
       mov (Imm 1) (Reg RAX); (* syscall number for sys_write *)
       mov (Imm 1) (Reg RDI); (* file descriptor 1 (stdout) *)
     ]
@@ -354,7 +355,8 @@ let compile_input prev_io =
       mov (Imm 0) (Reg RDI); (* file descriptor 0 (stdin) *)
       mov (Imm 1) (Reg RDX); (* number of bytes to read *)
     ]
-  | Ast.IoOutput -> [
+  | Ast.IoOutput 
+  | Ast.MixedIO -> [
       mov (Imm 0) (Reg RAX); (* syscall number for sys_read *)
       mov (Imm 0) (Reg RDI); (* file descriptor 0 (stdin) *)
     ]
@@ -400,7 +402,7 @@ let compile (prog: Ast.ast) =
       @ [
         jmp start_label;
         label end_label;
-      ], (count, check_overflow, last_io)
+      ], (count, check_overflow, Ast.join_io last_io prev_io)
   in
   let function_begin = [
     mov (Reg RDI) (Reg RSI);
