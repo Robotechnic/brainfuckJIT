@@ -34,6 +34,9 @@ type condition =
   | GREATER
   | GREATER_EQUAL
   | ZERO
+  | FLAG_S
+  | FLAG_Z
+  | FLAG_P
 
 
 type instr =
@@ -49,6 +52,7 @@ type instr =
   | Label of string
   | Jmp of string
   | Jcc of condition * string
+  | Cmov of condition * value * value
   | Anotation of (Format.formatter -> unit -> unit) 
   | Syscall
 
@@ -90,6 +94,15 @@ let mov ?scale src dst =
   | Imm _, Reg _
   | Imm _, Mem _ -> Mov (scale, src, dst)
   | _ -> failwith "Invalid MOV instruction"
+
+let cmov cond src dst =
+  match src, dst with
+  | Reg _, Reg _
+  | Reg _, Mem _
+  | Mem _, Reg _
+  | Imm _, Reg _
+  | Imm _, Mem _ -> Cmov (cond, src, dst)
+  | _ -> failwith "Invalid CMOV instruction"
 
 let add ?scale src dst =
   match src, dst with
@@ -146,6 +159,19 @@ let lea reg addr =
 let label name = Label name
 
 let syscall () = Syscall
+
+
+let cond_suffix = function
+  | EQUAL -> "e"
+  | NOT_EQUAL -> "ne"
+  | LESS -> "l"
+  | LESS_EQUAL -> "le"
+  | GREATER -> "g"
+  | GREATER_EQUAL -> "ge"
+  | ZERO -> "z"
+  | FLAG_S -> "s"
+  | FLAG_Z -> "z"
+  | FLAG_P -> "p"
 
 module ATTPrinter = struct
   (* AT&T assembly syntax pretty-printer *)
@@ -220,11 +246,12 @@ module ATTPrinter = struct
 
   let rec pp_memory_address fmt { base; offset; scale} =
     match offset with
-    | None -> Format.fprintf fmt "(%a)" pp_value base
+    | None -> Format.fprintf fmt "(%a, %s)" pp_value base (scale_to_size scale)
     | Some off ->
         match off with
-        | Reg _
-        | Imm _ -> Format.fprintf fmt "(%a, %a, %s)" pp_value base pp_value off (scale_to_size scale)
+        | Reg _ -> Format.fprintf fmt "(%a, %a, %s)" pp_value base pp_value off (scale_to_size scale)
+        | Imm n ->
+          Format.fprintf fmt "%d(%a)" n pp_value base
         | _ -> assert false
       
   and pp_value fmt = function
@@ -239,6 +266,7 @@ module ATTPrinter = struct
     | Some Qword -> "q" (* 64 bit *)
     | None -> ""
 
+
   let pp_instr fmt = function
     | Mov (scale, src, dst) -> Format.fprintf fmt "mov%s %a, %a" (scale_to_suffix scale) pp_value src pp_value dst
     | Add (scale, src, dst) -> Format.fprintf fmt "add%s %a, %a" (scale_to_suffix scale) pp_value src pp_value dst
@@ -250,16 +278,9 @@ module ATTPrinter = struct
     | Jmp label -> Format.fprintf fmt "jmp %s" label
     | Label name -> Format.fprintf fmt "%s:" name
     | Jcc (cond, value) ->
-        let cond_str = match cond with
-          | EQUAL -> "je"
-          | NOT_EQUAL -> "jne"
-          | LESS -> "jl"
-          | LESS_EQUAL -> "jle"
-          | GREATER -> "jg"
-          | GREATER_EQUAL -> "jge"
-          | ZERO -> "jz"
-        in
-        Format.fprintf fmt "%s %s" cond_str value
+        Format.fprintf fmt "j%s %s" (cond_suffix cond) value
+    | Cmov (cond, src, dst) ->
+        Format.fprintf fmt "cmov%s %a, %a" (cond_suffix cond) pp_value src pp_value dst
     | Cmp (scale, lop, rop) ->
         Format.fprintf fmt "cmp%s %a, %a" (scale_to_suffix scale) pp_value lop pp_value rop
     | Lea (reg, addr) ->
@@ -355,7 +376,6 @@ module IntelPrinter = struct
     | Mem addr -> pp_memory_address fmt addr
   
   
-  
   let pp_instr fmt = function
     | Mov (_, src, dst) -> (
       Format.fprintf fmt "mov %a, %a" pp_value dst pp_value src
@@ -369,16 +389,9 @@ module IntelPrinter = struct
     | Jmp label -> Format.fprintf fmt "jmp %s" label
     | Label name -> Format.fprintf fmt "%s:" name
     | Jcc (cond, value) ->
-        let cond_str = match cond with
-          | EQUAL -> "je"
-          | NOT_EQUAL -> "jne"
-          | LESS -> "jl"
-          | LESS_EQUAL -> "jle"
-          | GREATER -> "jg"
-          | GREATER_EQUAL -> "jge"
-          | ZERO -> "jz"
-        in
-        Format.fprintf fmt "%s %s" cond_str value
+        Format.fprintf fmt "j%s %s" (cond_suffix cond) value
+    | Cmov (cond, src, dst) ->
+        Format.fprintf fmt "cmov%s %a, %a" (cond_suffix cond) pp_value dst pp_value src
     | Cmp (_, lop, rop) ->
         Format.fprintf fmt "cmp %a, %a" pp_value rop pp_value lop
     | Lea (reg, addr) ->
