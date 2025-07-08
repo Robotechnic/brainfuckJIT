@@ -379,6 +379,8 @@ let compile (prog: Ast.ast) =
     | Ast.Input ->
         let (input_instr, new_prev_io) = compile_input prev_io in
         input_instr, (count, check_overflow, new_prev_io)
+    | Ast.ZeroCell ->
+        [ mov (Imm 0) pointer_addr ], (count, check_overflow, prev_io)
     | Ast.Program (_,instrs) ->
       let (body, _, _, _) = List.fold_left (fun (body, count, check_overflow, prev_io) element ->
         let (new_body, (new_count, new_overflow, new_prev_io)) = aux (count, check_overflow, prev_io) element in

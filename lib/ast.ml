@@ -35,6 +35,7 @@ type ast =
   | Add of int
   | Sub of int
   | Loop of balance * int * io * ast list
+  | ZeroCell
   | Input
   | Output
 
@@ -56,3 +57,4 @@ let rec pp fmt ast =
         (Format.pp_print_list ~pp_sep:Format.pp_print_cut pp) stmts
   | Input -> Format.fprintf fmt "Input"
   | Output -> Format.fprintf fmt "Output"
+  | ZeroCell -> Format.fprintf fmt "ZeroCell"

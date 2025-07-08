@@ -23,6 +23,9 @@ let interpret bf =
     | Ast.Output ->
         print_char (Char.chr memory.(pointer));
         pointer
+    | Ast.ZeroCell ->
+        memory.(pointer) <- 0;
+        pointer
     | Ast.Input ->
         flush stdout;
         let c = get1char () in
