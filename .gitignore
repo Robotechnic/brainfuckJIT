@@ -36,3 +36,5 @@ setup.log
 _opam/
 
 .vscode
+a.out
+asm_output.c
