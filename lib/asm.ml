@@ -3,7 +3,7 @@ type reg =
   | RAX | RBX | RCX | RDX | RSI | RDI | RSP | RBP
   | EAX | EBX | ECX | EDX | ESI | EDI | ESP | EBP
   | AX | BX | CX | DX | SI | DI | SP | BP
-  | AL | BL | CL | DL
+  | AL | BL | CL | DL (* AH, BH, CH and DH are not supported here because they lead to edges cases I don't want to deal with *)
   | R8 | R9 | R10 | R11 | R12 | R13 | R14 | R15
   | R8D | R9D | R10D | R11D | R12D | R13D | R14D | R15D
   | R8W | R9W | R10W | R11W | R12W | R13W | R14W | R15W
@@ -15,11 +15,25 @@ type scale =
   | Dword
   | Qword
 
-type memory_address = {
-  base: value;
-  scale: scale;
-  offset: value option;
-}
+let pp_scale fmt = function
+  | Byte -> Format.fprintf fmt "byte"
+  | Word -> Format.fprintf fmt "word"
+  | Dword -> Format.fprintf fmt "dword"
+  | Qword -> Format.fprintf fmt "qword"
+
+type memory_address = 
+  | RegAddr of reg * int option (* Register with optional displacement *)
+  | DisplacementAddr of {
+    displacement: int;
+    index: reg option;
+    scale: scale option;
+  }
+  | MemAddr of {
+      base: reg;
+      index: reg;
+      scale: scale option;
+      displacement: int option;
+  } (* Memory address with optional displacement *)
 
 and value =
   | Reg of reg (* Register *)
@@ -78,13 +92,73 @@ let reg_size = function
   | AL  | BL  | CL  | DL
   | R8B | R9B | R10B | R11B | R12B | R13B | R14B | R15B -> Byte
 
-let make_memory_address ?offset base scale =
-  if is_memory_address base then
-    failwith "Base cannot be a memory address"
-  else if Option.fold ~none:true ~some:is_memory_address offset then
-    failwith "Offset cannot be a memory address"
-  else
-    Mem { base; offset; scale }
+let reg64bit = function
+  | RAX | RBX | RCX | RDX | RSI | RDI | RSP | RBP
+  | R8 | R9 | R10 | R11 | R12 | R13 | R14 | R15
+  | R8D | R9D | R10D | R11D | R12D | R13D | R14D | R15D
+  | R8W | R9W | R10W | R11W | R12W | R13W | R14W | R15W
+  | R8B | R9B | R10B | R11B | R12B | R13B | R14B | R15B -> true
+  | _ -> false
+(* Registers only available in 64-bit mode *)
+
+let need_reg_extention = function
+  | R8 | R9 | R10 | R11 | R12 | R13 | R14 | R15
+  | R8D | R9D | R10D | R11D | R12D | R13D | R14D | R15D
+  | R8W | R9W | R10W | R11W | R12W | R13W | R14W | R15W
+  | R8B | R9B | R10B | R11B | R12B | R13B | R14B | R15B -> true
+  | _ -> false
+
+let val64bit = function
+  | Imm n -> n >= -0x80000000 && n <= 0x7fffffff
+  | Reg r -> reg64bit r
+  | Mem MemAddr { base; index; scale; _ } ->
+    reg64bit base || reg64bit index || Option.fold ~none:false ~some:(fun s -> s = Qword) scale
+  | Mem RegAddr (r, _) -> reg64bit r
+  | Mem DisplacementAddr _ -> false
+
+let is_64bit_mode instr = 
+  match instr with
+  | Add (Some Qword, _, _)
+  | Sub (Some Qword, _, _)
+  | Mov (Some Qword, _, _)
+  | Cmp (Some Qword, _, _)-> true
+  | Add (_, v1, v2)
+  | Sub (_, v1, v2)
+  | Mov (_, v1, v2)
+  | Cmp (_, v1, v2) ->
+    val64bit v1 && val64bit v2
+  | Lea (reg, addr) ->
+    reg64bit reg || val64bit (Mem addr)
+  | Push v
+  | Pop v
+  | Call v -> 
+    val64bit v
+  | _ -> false
+
+
+let is_stack_related_reg = function
+  | RSP | ESP | SP | RBP | EBP | BP -> true
+  | _ -> false
+
+let is_stack_reg = function
+  | RSP | ESP | SP -> true
+  | _ -> false
+
+let make_memory_address ?index ?scale ?displacement ?base () =
+  match base, index, scale, displacement with
+  | Some b, None, None, None
+  | Some b, None, None, Some _ -> RegAddr (b, displacement)
+  | None, None, None, Some d
+  | None, Some _, None, Some d
+  | None, Some _, Some _, Some d -> 
+    if Option.fold ~none:false ~some:is_stack_reg index then
+      failwith "Invalid memory address construction: stack pointer cannot be used as index"
+    else
+      DisplacementAddr { displacement = d; index; scale }
+  | Some b, Some i, None, None
+  | Some b, Some i, None, Some _
+  | Some b, Some i, Some _, Some _ -> MemAddr { base = b; index = i; scale; displacement }
+  | _ -> failwith "Invalid memory address construction"
 
 let mov ?scale src dst =
   match src, dst with
@@ -151,10 +225,7 @@ let cmp ?scale lop rop =
   | Imm _, Mem _ -> Cmp (scale, lop, rop)
   | _ -> failwith "Invalid CMP instruction"
 
-let lea reg addr = 
-  match reg, addr with
-  | _, Mem addr -> Lea (reg, addr)
-  | _ -> failwith "Invalid LEA instruction"
+let lea reg addr = Lea (reg, addr)
 
 let label name = Label name
 
@@ -244,15 +315,22 @@ module ATTPrinter = struct
     | Dword -> "4"
     | Qword -> "8"
 
-  let rec pp_memory_address fmt { base; offset; scale} =
-    match offset with
-    | None -> Format.fprintf fmt "(%a, %s)" pp_value base (scale_to_size scale)
-    | Some off ->
-        match off with
-        | Reg _ -> Format.fprintf fmt "(%a, %a, %s)" pp_value base pp_value off (scale_to_size scale)
-        | Imm n ->
-          Format.fprintf fmt "%d(%a)" n pp_value base
-        | _ -> assert false
+  let rec pp_memory_address fmt = function
+    | RegAddr (r, None) -> Format.fprintf fmt "(%a)" pp_reg r
+    | RegAddr (r, Some d) -> Format.fprintf fmt "%d(%a)" d pp_reg r
+    | DisplacementAddr { displacement; index = None; _ } ->
+      Format.fprintf fmt "%d()" displacement
+    | DisplacementAddr { displacement; index; scale } ->
+      Format.fprintf fmt "%d(,%a, %s)" displacement
+        (Format.pp_print_option pp_reg) index
+        (Option.fold ~none:"1" ~some:scale_to_size scale)
+    | MemAddr { base; index; scale; displacement } ->
+      Format.fprintf fmt "%a(%a, %a, %s)"
+        (Format.pp_print_option Format.pp_print_int) displacement
+        pp_reg base
+        pp_reg index
+        (Option.fold ~none:"1" ~some:scale_to_size scale)
+        
       
   and pp_value fmt = function
     | Reg r -> pp_reg fmt r
@@ -365,11 +443,25 @@ module IntelPrinter = struct
     | Dword -> "DWORD PTR "
     | Qword -> "QWORD PTR "
   
-  let rec pp_memory_address fmt { base; offset; scale } =
-    match offset with
-    | None -> Format.fprintf fmt "%s[%a]" (scale_to_ptr scale) pp_value base
-    | Some off ->
-        Format.fprintf fmt "%s[%a + %a]" (scale_to_ptr scale) pp_value base pp_value off
+  let rec pp_memory_address fmt = function
+    | RegAddr (r, None) -> Format.fprintf fmt "[%a]" pp_reg r
+    | RegAddr (r, Some d) -> Format.fprintf fmt "[%a + %d]" pp_reg r d
+    | DisplacementAddr { displacement; index = None; _ } ->
+      Format.fprintf fmt "[%d]" displacement
+    | DisplacementAddr { displacement; index = Some index; scale } ->
+      Format.fprintf fmt "[%d + %a * %s]"
+        displacement
+        pp_reg index
+        (Option.fold ~none:"1" ~some:(fun s -> scale_to_ptr s) scale)
+    | MemAddr { base; index; scale; displacement } ->
+      Format.fprintf fmt "[%a + %a * %s%s]"
+        pp_reg base
+        pp_reg index
+        (Option.fold ~none:"1" ~some:(fun s -> scale_to_ptr s) scale)
+        (match displacement with
+         | None -> ""
+         | Some d -> Format.asprintf " + %d" d)
+    
   and pp_value fmt = function
     | Reg r -> pp_reg fmt r
     | Imm n -> Format.fprintf fmt "%d" n

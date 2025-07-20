@@ -21,7 +21,7 @@ let fresh_label =
     label
 
 let pointer = Reg R12
-let pointer_addr = make_memory_address (Reg R14) ~offset:(Reg R12) Byte
+let pointer_addr = make_memory_address ~base:R14 ~index:R12 ()
 
 type overflow_strategy =
   | Check
@@ -125,9 +125,9 @@ let compile_input prev_io =
 let compile (prog: Ast.ast) =
   let rec aux ((count, check_overflow, prev_io) as acc) = function
     | Ast.Add n ->
-        [ add ~scale:Byte (Imm n) pointer_addr ], acc
+        [ add ~scale:Byte (Imm n) (Mem pointer_addr) ], acc
     | Ast.Sub n ->
-        [ sub ~scale:Byte (Imm n) pointer_addr ], acc
+        [ sub ~scale:Byte (Imm n) (Mem pointer_addr) ], acc
     | Ast.Left n ->
       compile_left_instr count check_overflow n, (count - n, check_overflow, prev_io)
     | Ast.Right n ->
@@ -139,7 +139,7 @@ let compile (prog: Ast.ast) =
         let (input_instr, new_prev_io) = compile_input prev_io in
         input_instr, (count, check_overflow, new_prev_io)
     | Ast.ZeroCell ->
-        [ mov ~scale:Byte (Imm 0) pointer_addr ], (count, check_overflow, prev_io)
+        [ mov ~scale:Byte (Imm 0) (Mem pointer_addr) ], (count, check_overflow, prev_io)
     | Ast.Program (_,instrs) ->
       let (body, _, _, _) = List.fold_left (fun (body, count, check_overflow, prev_io) element ->
         let (new_body, (new_count, new_overflow, new_prev_io)) = aux (count, check_overflow, prev_io) element in
@@ -156,7 +156,7 @@ let compile (prog: Ast.ast) =
       ) ([], count, check_overflow, Ast.join_io last_io prev_io) body in
       [
         label start_label;
-        cmp ~scale:Byte (Imm 0) pointer_addr;
+        cmp ~scale:Byte (Imm 0) (Mem pointer_addr);
         jcc EQUAL end_label;
       ] 
       @ body
@@ -196,4 +196,10 @@ let output_c_file filename program =
   Format.fprintf fmt "bf(data);@,";
   Format.fprintf fmt "tcsetattr(0, TCSANOW, &hold);@,";
   Format.fprintf fmt "return 0;@,";
-  Format.fprintf fmt "}@]@.";
+  Format.fprintf fmt "}@]@."
+
+
+let encode_asm program =
+  let bin_program = List.fold_left (fun acc instr -> Encoder.encode_instr instr acc) [] program in
+  List.rev bin_program
+
