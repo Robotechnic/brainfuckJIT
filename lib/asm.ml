@@ -231,6 +231,11 @@ let label name = Label name
 
 let syscall () = Syscall
 
+let imm n =
+  if Sys.int_size <= 32 || (n >= -0x80000000 && n <= 0x7fffffff) then
+    Imm n
+  else
+    failwith "Immediate value out of range: must be within -0x80000000 to 0x7FFFFFFF (ie 32-bit signed integer range)"
 
 let cond_suffix = function
   | EQUAL -> "e"
