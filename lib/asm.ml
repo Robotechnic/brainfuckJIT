@@ -55,6 +55,7 @@ type condition =
 
 type instr =
   | Mov of scale option * value * value
+  | Cmov of scale option * condition * value * value
   | Add of scale option * value * value
   | Sub of scale option * value * value
   | Cmp of scale option * value * value
@@ -66,7 +67,6 @@ type instr =
   | Label of string
   | Jmp of string
   | Jcc of condition * string
-  | Cmov of condition * value * value
   | Anotation of (Format.formatter -> unit -> unit) 
   | Syscall
 
@@ -83,6 +83,28 @@ let is_immediate = function
   | _ -> false
 
 let reg_size = function
+  | RAX | RBX | RCX | RDX | RSI | RDI | RSP | RBP
+  | R8 | R9 | R10 | R11 | R12 | R13 | R14 | R15 -> 8
+  | EAX | EBX | ECX | EDX | ESI | EDI | ESP | EBP
+  | R8D | R9D | R10D | R11D | R12D | R13D | R14D | R15D -> 4
+  | AX  | BX  | CX  | DX  | SI  | DI  | SP  | BP
+  | R8W | R9W | R10W | R11W | R12W | R13W | R14W | R15W -> 2
+  | AL  | BL  | CL  | DL
+  | R8B | R9B | R10B | R11B | R12B | R13B | R14B | R15B -> 1
+
+let imm_size (imm: int) =
+  if imm >= -128 && imm <= 127 then 1
+  else if imm >= -32768 && imm <= 32767 then 2
+  else if imm >= -0x80000000 && imm <= 0x7FFFFFFF then 4
+  else 8
+
+let scale_size = function
+  | Byte -> 1
+  | Word -> 2
+  | Dword -> 4
+  | Qword -> 8
+
+let reg_scale = function
   | RAX | RBX | RCX | RDX | RSI | RDI | RSP | RBP
   | R8 | R9 | R10 | R11 | R12 | R13 | R14 | R15 -> Qword
   | EAX | EBX | ECX | EDX | ESI | EDI | ESP | EBP
@@ -101,7 +123,7 @@ let reg64bit = function
   | _ -> false
 (* Registers only available in 64-bit mode *)
 
-let need_reg_extention = function
+let need_reg_extension = function
   | R8 | R9 | R10 | R11 | R12 | R13 | R14 | R15
   | R8D | R9D | R10D | R11D | R12D | R13D | R14D | R15D
   | R8W | R9W | R10W | R11W | R12W | R13W | R14W | R15W
@@ -160,7 +182,30 @@ let make_memory_address ?index ?scale ?displacement ?base () =
   | Some b, Some i, Some _, Some _ -> MemAddr { base = b; index = i; scale; displacement }
   | _ -> failwith "Invalid memory address construction"
 
+
+let check_operands_size ?scale op1 op2 =
+  let size_match =
+    match op1, op2 with
+    | Reg r1, Reg r2 -> reg_size r1 = reg_size r2
+    | Mem _, Reg r
+    | Reg r, Mem _ -> 
+      (match scale with
+      | Some s -> reg_size r = scale_size s
+      | None -> invalid_arg "Scale must be provided for memory operations")
+    | Imm n, Mem _
+    | Mem _, Imm n -> 
+      (match scale with
+      | Some s -> scale_size s = imm_size n
+      | None -> invalid_arg "Scale must be provided for memory operations")
+    | Reg r, Imm n
+    | Imm n, Reg r -> reg_size r = imm_size n
+    | _ -> invalid_arg "Operands must be either both registers, or one register and one memory address, or one register and one immediate value"
+  in
+  if not size_match then
+    invalid_arg "Operands size mismatch: ensure both operands are of the same size or compatible with the provided scale"
+
 let mov ?scale src dst =
+  check_operands_size ?scale src dst;
   match src, dst with
   | Reg _, Reg _
   | Reg _, Mem _
@@ -169,13 +214,14 @@ let mov ?scale src dst =
   | Imm _, Mem _ -> Mov (scale, src, dst)
   | _ -> failwith "Invalid MOV instruction"
 
-let cmov cond src dst =
+let cmov ?scale cond src dst =
+  check_operands_size ?scale src dst;
   match src, dst with
   | Reg _, Reg _
   | Reg _, Mem _
   | Mem _, Reg _
   | Imm _, Reg _
-  | Imm _, Mem _ -> Cmov (cond, src, dst)
+  | Imm _, Mem _ -> Cmov (scale, cond, src, dst)
   | _ -> failwith "Invalid CMOV instruction"
 
 let add ?scale src dst =
@@ -362,8 +408,8 @@ module ATTPrinter = struct
     | Label name -> Format.fprintf fmt "%s:" name
     | Jcc (cond, value) ->
         Format.fprintf fmt "j%s %s" (cond_suffix cond) value
-    | Cmov (cond, src, dst) ->
-        Format.fprintf fmt "cmov%s %a, %a" (cond_suffix cond) pp_value src pp_value dst
+    | Cmov (scale, cond, src, dst) ->
+        Format.fprintf fmt "cmov%s%s %a, %a" (cond_suffix cond) (scale_to_suffix scale) pp_value src pp_value dst
     | Cmp (scale, lop, rop) ->
         Format.fprintf fmt "cmp%s %a, %a" (scale_to_suffix scale) pp_value lop pp_value rop
     | Lea (reg, addr) ->
@@ -447,8 +493,19 @@ module IntelPrinter = struct
     | Word -> "WORD PTR "
     | Dword -> "DWORD PTR "
     | Qword -> "QWORD PTR "
+
+  let scale_to_size = function
+    | Byte -> "1"
+    | Word -> "2"
+    | Dword -> "4"
+    | Qword -> "8"
+
   
-  let rec pp_memory_address fmt = function
+  let rec pp_memory_address operand_scale fmt mem =
+    (match operand_scale with
+    | Some s -> Format.fprintf fmt "%s" (scale_to_ptr s)
+    | None -> Format.fprintf fmt "");
+    match mem with
     | RegAddr (r, None) -> Format.fprintf fmt "[%a]" pp_reg r
     | RegAddr (r, Some d) -> Format.fprintf fmt "[%a + %d]" pp_reg r d
     | DisplacementAddr { displacement; index = None; _ } ->
@@ -457,42 +514,42 @@ module IntelPrinter = struct
       Format.fprintf fmt "[%d + %a * %s]"
         displacement
         pp_reg index
-        (Option.fold ~none:"1" ~some:(fun s -> scale_to_ptr s) scale)
+        (Option.fold ~none:"1" ~some:(fun s -> scale_to_size s) scale)
     | MemAddr { base; index; scale; displacement } ->
       Format.fprintf fmt "[%a + %a * %s%s]"
         pp_reg base
         pp_reg index
-        (Option.fold ~none:"1" ~some:(fun s -> scale_to_ptr s) scale)
+        (Option.fold ~none:"1" ~some:(fun s -> scale_to_size s) scale)
         (match displacement with
          | None -> ""
          | Some d -> Format.asprintf " + %d" d)
     
-  and pp_value fmt = function
+  and pp_value operand_scale fmt = function
     | Reg r -> pp_reg fmt r
     | Imm n -> Format.fprintf fmt "%d" n
-    | Mem addr -> pp_memory_address fmt addr
+    | Mem addr -> pp_memory_address operand_scale fmt addr
   
   
   let pp_instr fmt = function
-    | Mov (_, src, dst) -> (
-      Format.fprintf fmt "mov %a, %a" pp_value dst pp_value src
+    | Mov (scale, src, dst) -> (
+      Format.fprintf fmt "mov %a, %a" (pp_value scale) dst (pp_value scale) src
     )
-    | Add (_, src, dst) -> Format.fprintf fmt "add %a, %a" pp_value dst pp_value src
-    | Sub (_, src, dst) -> Format.fprintf fmt "sub %a, %a" pp_value dst pp_value src
-    | Push value -> Format.fprintf fmt "push %a" pp_value value
-    | Pop value -> Format.fprintf fmt "pop %a" pp_value value
-    | Call value -> Format.fprintf fmt "call %a" pp_value value
+    | Add (scale, src, dst) -> Format.fprintf fmt "add %a, %a" (pp_value scale) dst (pp_value scale) src
+    | Sub (scale, src, dst) -> Format.fprintf fmt "sub %a, %a" (pp_value scale) dst (pp_value scale) src
+    | Push value -> Format.fprintf fmt "push %a" (pp_value None) value
+    | Pop value -> Format.fprintf fmt "pop %a" (pp_value None) value
+    | Call value -> Format.fprintf fmt "call %a" (pp_value None) value
     | Ret -> Format.fprintf fmt "ret"
     | Jmp label -> Format.fprintf fmt "jmp %s" label
     | Label name -> Format.fprintf fmt "%s:" name
     | Jcc (cond, value) ->
         Format.fprintf fmt "j%s %s" (cond_suffix cond) value
-    | Cmov (cond, src, dst) ->
-        Format.fprintf fmt "cmov%s %a, %a" (cond_suffix cond) pp_value dst pp_value src
-    | Cmp (_, lop, rop) ->
-        Format.fprintf fmt "cmp %a, %a" pp_value rop pp_value lop
+    | Cmov (scale, cond, src, dst) ->
+        Format.fprintf fmt "cmov%s %a, %a" (cond_suffix cond) (pp_value scale) dst (pp_value scale) src
+    | Cmp (scale, lop, rop) ->
+        Format.fprintf fmt "cmp %a, %a" (pp_value scale) rop (pp_value scale) lop
     | Lea (reg, addr) ->
-        Format.fprintf fmt "lea %a, %a" pp_reg reg pp_memory_address addr
+        Format.fprintf fmt "lea %a, %a" pp_reg reg (pp_memory_address None) addr
     | Syscall -> Format.fprintf fmt "syscall"
     | Anotation formater -> Format.fprintf fmt "# %a" formater ()
 
