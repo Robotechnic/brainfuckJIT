@@ -24,16 +24,16 @@ let pp_scale fmt = function
 type memory_address = 
   | RegAddr of reg * int option (* Register with optional displacement *)
   | DisplacementAddr of {
-    displacement: int;
-    index: reg option;
-    scale: scale option;
-  }
+      displacement: int;
+      index: reg option;
+      scale: scale option;
+    }
   | MemAddr of {
       base: reg;
       index: reg;
       scale: scale option;
       displacement: int option;
-  } (* Memory address with optional displacement *)
+    } (* Memory address with optional displacement *)
 
 and value =
   | Reg of reg (* Register *)
@@ -195,13 +195,13 @@ let check_operands_size ?scale op1 op2 =
     | Mem _, Reg r
     | Reg r, Mem _ -> 
       (match scale with
-      | Some s -> reg_size r = scale_size s
-      | None -> invalid_arg "Scale must be provided for memory operations")
+       | Some s -> reg_size r = scale_size s
+       | None -> invalid_arg "Scale must be provided for memory operations")
     | Imm n, Mem _
     | Mem _, Imm n -> 
       (match scale with
-      | Some s -> scale_size s = imm_size n
-      | None -> invalid_arg "Scale must be provided for memory operations")
+       | Some s -> scale_size s = imm_size n
+       | None -> invalid_arg "Scale must be provided for memory operations")
     | Reg r, Imm n
     | Imm n, Reg r -> reg_size r = imm_size n
     | _ -> invalid_arg "Operands must be either both registers, or one register and one memory address, or one register and one immediate value"
@@ -304,66 +304,66 @@ module ATTPrinter = struct
   (* AT&T assembly syntax pretty-printer *)
 
   let pp_reg fmt = function
-  | RAX -> Format.fprintf fmt "%%rax"
-  | RBX -> Format.fprintf fmt "%%rbx"
-  | RCX -> Format.fprintf fmt "%%rcx"
-  | RDX -> Format.fprintf fmt "%%rdx"
-  | RSI -> Format.fprintf fmt "%%rsi"
-  | RDI -> Format.fprintf fmt "%%rdi"
-  | RSP -> Format.fprintf fmt "%%rsp"
-  | RBP -> Format.fprintf fmt "%%rbp"
-  | EAX -> Format.fprintf fmt "%%eax"
-  | EBX -> Format.fprintf fmt "%%ebx"
-  | ECX -> Format.fprintf fmt "%%ecx"
-  | EDX -> Format.fprintf fmt "%%edx"
-  | ESI -> Format.fprintf fmt "%%esi"
-  | EDI -> Format.fprintf fmt "%%edi"
-  | ESP -> Format.fprintf fmt "%%esp"
-  | EBP -> Format.fprintf fmt "%%ebp"
-  | AX  -> Format.fprintf fmt "%%ax"  
-  | BX  -> Format.fprintf fmt "%%bx"
-  | CX  -> Format.fprintf fmt "%%cx"
-  | DX  -> Format.fprintf fmt "%%dx"
-  | SI  -> Format.fprintf fmt "%%si"
-  | DI  -> Format.fprintf fmt "%%di"
-  | SP  -> Format.fprintf fmt "%%sp"
-  | BP  -> Format.fprintf fmt "%%bp"
-  | AL  -> Format.fprintf fmt "%%al"
-  | BL  -> Format.fprintf fmt "%%bl"
-  | CL  -> Format.fprintf fmt "%%cl"
-  | DL  -> Format.fprintf fmt "%%dl"
-  | R8  -> Format.fprintf fmt "%%r8"
-  | R9  -> Format.fprintf fmt "%%r9"
-  | R10 -> Format.fprintf fmt "%%r10"
-  | R11 -> Format.fprintf fmt "%%r11"
-  | R12 -> Format.fprintf fmt "%%r12"
-  | R13 -> Format.fprintf fmt "%%r13"
-  | R14 -> Format.fprintf fmt "%%r14"
-  | R15 -> Format.fprintf fmt "%%r15"
-  | R8D -> Format.fprintf fmt "%%r8d"
-  | R9D -> Format.fprintf fmt "%%r9d"
-  | R10D -> Format.fprintf fmt "%%r10d"
-  | R11D -> Format.fprintf fmt "%%r11d"
-  | R12D -> Format.fprintf fmt "%%r12d"
-  | R13D -> Format.fprintf fmt "%%r13d"
-  | R14D -> Format.fprintf fmt "%%r14d"
-  | R15D -> Format.fprintf fmt "%%r15d"
-  | R8W -> Format.fprintf fmt "%%r8w"
-  | R9W -> Format.fprintf fmt "%%r9w"
-  | R10W -> Format.fprintf fmt "%%r10w"
-  | R11W -> Format.fprintf fmt "%%r11w"
-  | R12W -> Format.fprintf fmt "%%r12w"
-  | R13W -> Format.fprintf fmt "%%r13w"
-  | R14W -> Format.fprintf fmt "%%r14w"
-  | R15W -> Format.fprintf fmt "%%r15w"
-  | R8B -> Format.fprintf fmt "%%r8b"
-  | R9B -> Format.fprintf fmt "%%r9b"
-  | R10B -> Format.fprintf fmt "%%r10b"
-  | R11B -> Format.fprintf fmt "%%r11b"
-  | R12B -> Format.fprintf fmt "%%r12b"
-  | R13B -> Format.fprintf fmt "%%r13b"
-  | R14B -> Format.fprintf fmt "%%r14b"
-  | R15B -> Format.fprintf fmt "%%r15b"
+    | RAX -> Format.fprintf fmt "%%rax"
+    | RBX -> Format.fprintf fmt "%%rbx"
+    | RCX -> Format.fprintf fmt "%%rcx"
+    | RDX -> Format.fprintf fmt "%%rdx"
+    | RSI -> Format.fprintf fmt "%%rsi"
+    | RDI -> Format.fprintf fmt "%%rdi"
+    | RSP -> Format.fprintf fmt "%%rsp"
+    | RBP -> Format.fprintf fmt "%%rbp"
+    | EAX -> Format.fprintf fmt "%%eax"
+    | EBX -> Format.fprintf fmt "%%ebx"
+    | ECX -> Format.fprintf fmt "%%ecx"
+    | EDX -> Format.fprintf fmt "%%edx"
+    | ESI -> Format.fprintf fmt "%%esi"
+    | EDI -> Format.fprintf fmt "%%edi"
+    | ESP -> Format.fprintf fmt "%%esp"
+    | EBP -> Format.fprintf fmt "%%ebp"
+    | AX  -> Format.fprintf fmt "%%ax"  
+    | BX  -> Format.fprintf fmt "%%bx"
+    | CX  -> Format.fprintf fmt "%%cx"
+    | DX  -> Format.fprintf fmt "%%dx"
+    | SI  -> Format.fprintf fmt "%%si"
+    | DI  -> Format.fprintf fmt "%%di"
+    | SP  -> Format.fprintf fmt "%%sp"
+    | BP  -> Format.fprintf fmt "%%bp"
+    | AL  -> Format.fprintf fmt "%%al"
+    | BL  -> Format.fprintf fmt "%%bl"
+    | CL  -> Format.fprintf fmt "%%cl"
+    | DL  -> Format.fprintf fmt "%%dl"
+    | R8  -> Format.fprintf fmt "%%r8"
+    | R9  -> Format.fprintf fmt "%%r9"
+    | R10 -> Format.fprintf fmt "%%r10"
+    | R11 -> Format.fprintf fmt "%%r11"
+    | R12 -> Format.fprintf fmt "%%r12"
+    | R13 -> Format.fprintf fmt "%%r13"
+    | R14 -> Format.fprintf fmt "%%r14"
+    | R15 -> Format.fprintf fmt "%%r15"
+    | R8D -> Format.fprintf fmt "%%r8d"
+    | R9D -> Format.fprintf fmt "%%r9d"
+    | R10D -> Format.fprintf fmt "%%r10d"
+    | R11D -> Format.fprintf fmt "%%r11d"
+    | R12D -> Format.fprintf fmt "%%r12d"
+    | R13D -> Format.fprintf fmt "%%r13d"
+    | R14D -> Format.fprintf fmt "%%r14d"
+    | R15D -> Format.fprintf fmt "%%r15d"
+    | R8W -> Format.fprintf fmt "%%r8w"
+    | R9W -> Format.fprintf fmt "%%r9w"
+    | R10W -> Format.fprintf fmt "%%r10w"
+    | R11W -> Format.fprintf fmt "%%r11w"
+    | R12W -> Format.fprintf fmt "%%r12w"
+    | R13W -> Format.fprintf fmt "%%r13w"
+    | R14W -> Format.fprintf fmt "%%r14w"
+    | R15W -> Format.fprintf fmt "%%r15w"
+    | R8B -> Format.fprintf fmt "%%r8b"
+    | R9B -> Format.fprintf fmt "%%r9b"
+    | R10B -> Format.fprintf fmt "%%r10b"
+    | R11B -> Format.fprintf fmt "%%r11b"
+    | R12B -> Format.fprintf fmt "%%r12b"
+    | R13B -> Format.fprintf fmt "%%r13b"
+    | R14B -> Format.fprintf fmt "%%r14b"
+    | R15B -> Format.fprintf fmt "%%r15b"
 
   let scale_to_size = function
     | Byte -> "1"
@@ -386,8 +386,8 @@ module ATTPrinter = struct
         pp_reg base
         pp_reg index
         (Option.fold ~none:"1" ~some:scale_to_size scale)
-        
-      
+
+
   and pp_value fmt = function
     | Reg r -> pp_reg fmt r
     | Imm n -> Format.fprintf fmt "$%d" n
@@ -412,13 +412,13 @@ module ATTPrinter = struct
     | Jmp label -> Format.fprintf fmt "jmp %s" label
     | Label name -> Format.fprintf fmt "%s:" name
     | Jcc (cond, value) ->
-        Format.fprintf fmt "j%s %s" (cond_suffix cond) value
+      Format.fprintf fmt "j%s %s" (cond_suffix cond) value
     | Cmov (scale, cond, src, dst) ->
-        Format.fprintf fmt "cmov%s%s %a, %a" (cond_suffix cond) (scale_to_suffix scale) pp_value src pp_value dst
+      Format.fprintf fmt "cmov%s%s %a, %a" (cond_suffix cond) (scale_to_suffix scale) pp_value src pp_value dst
     | Cmp (scale, lop, rop) ->
-        Format.fprintf fmt "cmp%s %a, %a" (scale_to_suffix scale) pp_value lop pp_value rop
+      Format.fprintf fmt "cmp%s %a, %a" (scale_to_suffix scale) pp_value lop pp_value rop
     | Lea (reg, addr) ->
-        Format.fprintf fmt "lea %a, %a" pp_memory_address addr pp_reg reg
+      Format.fprintf fmt "lea %a, %a" pp_memory_address addr pp_reg reg
     | Syscall -> Format.fprintf fmt "syscall"
     | Annotation formater -> Format.fprintf fmt "# %a" formater ()
 
@@ -431,66 +431,66 @@ module IntelPrinter = struct
   (* Intel assembly syntax pretty-printer *)
 
   let pp_reg fmt = function
-  | RAX -> Format.fprintf fmt "rax"
-  | RBX -> Format.fprintf fmt "rbx"
-  | RCX -> Format.fprintf fmt "rcx"
-  | RDX -> Format.fprintf fmt "rdx"
-  | RSI -> Format.fprintf fmt "rsi"
-  | RDI -> Format.fprintf fmt "rdi"
-  | RSP -> Format.fprintf fmt "rsp"
-  | RBP -> Format.fprintf fmt "rbp"
-  | EAX -> Format.fprintf fmt "eax"
-  | EBX -> Format.fprintf fmt "ebx"
-  | ECX -> Format.fprintf fmt "ecx"
-  | EDX -> Format.fprintf fmt "edx"
-  | ESI -> Format.fprintf fmt "esi"
-  | EDI -> Format.fprintf fmt "edi"
-  | ESP -> Format.fprintf fmt "esp"
-  | EBP -> Format.fprintf fmt "ebp"
-  | AX  -> Format.fprintf fmt "ax"
-  | BX  -> Format.fprintf fmt "bx"
-  | CX  -> Format.fprintf fmt "cx"
-  | DX  -> Format.fprintf fmt "dx"
-  | SI  -> Format.fprintf fmt "si"
-  | DI  -> Format.fprintf fmt "di"
-  | SP  -> Format.fprintf fmt "sp"
-  | BP  -> Format.fprintf fmt "bp"
-  | AL  -> Format.fprintf fmt "al"
-  | BL  -> Format.fprintf fmt "bl"
-  | CL  -> Format.fprintf fmt "cl"
-  | DL  -> Format.fprintf fmt "dl"
-  | R8  -> Format.fprintf fmt "r8"
-  | R9  -> Format.fprintf fmt "r9"
-  | R10 -> Format.fprintf fmt "r10"
-  | R11 -> Format.fprintf fmt "r11"
-  | R12 -> Format.fprintf fmt "r12"
-  | R13 -> Format.fprintf fmt "r13"
-  | R14 -> Format.fprintf fmt "r14"
-  | R15 -> Format.fprintf fmt "r15"
-  | R8D -> Format.fprintf fmt "r8d"
-  | R9D -> Format.fprintf fmt "r9d"
-  | R10D -> Format.fprintf fmt "r10d"
-  | R11D -> Format.fprintf fmt "r11d"
-  | R12D -> Format.fprintf fmt "r12d"
-  | R13D -> Format.fprintf fmt "r13d"
-  | R14D -> Format.fprintf fmt "r14d"
-  | R15D -> Format.fprintf fmt "r15d"
-  | R8W -> Format.fprintf fmt "r8w"
-  | R9W -> Format.fprintf fmt "r9w"
-  | R10W -> Format.fprintf fmt "r10w"
-  | R11W -> Format.fprintf fmt "r11w"
-  | R12W -> Format.fprintf fmt "r12w"
-  | R13W -> Format.fprintf fmt "r13w"
-  | R14W -> Format.fprintf fmt "r14w"
-  | R15W -> Format.fprintf fmt "r15w"
-  | R8B -> Format.fprintf fmt "r8b"
-  | R9B -> Format.fprintf fmt "r9b"
-  | R10B -> Format.fprintf fmt "r10b"
-  | R11B -> Format.fprintf fmt "r11b"
-  | R12B -> Format.fprintf fmt "r12b"
-  | R13B -> Format.fprintf fmt "r13b"
-  | R14B -> Format.fprintf fmt "r14b"
-  | R15B -> Format.fprintf fmt "r15b"
+    | RAX -> Format.fprintf fmt "rax"
+    | RBX -> Format.fprintf fmt "rbx"
+    | RCX -> Format.fprintf fmt "rcx"
+    | RDX -> Format.fprintf fmt "rdx"
+    | RSI -> Format.fprintf fmt "rsi"
+    | RDI -> Format.fprintf fmt "rdi"
+    | RSP -> Format.fprintf fmt "rsp"
+    | RBP -> Format.fprintf fmt "rbp"
+    | EAX -> Format.fprintf fmt "eax"
+    | EBX -> Format.fprintf fmt "ebx"
+    | ECX -> Format.fprintf fmt "ecx"
+    | EDX -> Format.fprintf fmt "edx"
+    | ESI -> Format.fprintf fmt "esi"
+    | EDI -> Format.fprintf fmt "edi"
+    | ESP -> Format.fprintf fmt "esp"
+    | EBP -> Format.fprintf fmt "ebp"
+    | AX  -> Format.fprintf fmt "ax"
+    | BX  -> Format.fprintf fmt "bx"
+    | CX  -> Format.fprintf fmt "cx"
+    | DX  -> Format.fprintf fmt "dx"
+    | SI  -> Format.fprintf fmt "si"
+    | DI  -> Format.fprintf fmt "di"
+    | SP  -> Format.fprintf fmt "sp"
+    | BP  -> Format.fprintf fmt "bp"
+    | AL  -> Format.fprintf fmt "al"
+    | BL  -> Format.fprintf fmt "bl"
+    | CL  -> Format.fprintf fmt "cl"
+    | DL  -> Format.fprintf fmt "dl"
+    | R8  -> Format.fprintf fmt "r8"
+    | R9  -> Format.fprintf fmt "r9"
+    | R10 -> Format.fprintf fmt "r10"
+    | R11 -> Format.fprintf fmt "r11"
+    | R12 -> Format.fprintf fmt "r12"
+    | R13 -> Format.fprintf fmt "r13"
+    | R14 -> Format.fprintf fmt "r14"
+    | R15 -> Format.fprintf fmt "r15"
+    | R8D -> Format.fprintf fmt "r8d"
+    | R9D -> Format.fprintf fmt "r9d"
+    | R10D -> Format.fprintf fmt "r10d"
+    | R11D -> Format.fprintf fmt "r11d"
+    | R12D -> Format.fprintf fmt "r12d"
+    | R13D -> Format.fprintf fmt "r13d"
+    | R14D -> Format.fprintf fmt "r14d"
+    | R15D -> Format.fprintf fmt "r15d"
+    | R8W -> Format.fprintf fmt "r8w"
+    | R9W -> Format.fprintf fmt "r9w"
+    | R10W -> Format.fprintf fmt "r10w"
+    | R11W -> Format.fprintf fmt "r11w"
+    | R12W -> Format.fprintf fmt "r12w"
+    | R13W -> Format.fprintf fmt "r13w"
+    | R14W -> Format.fprintf fmt "r14w"
+    | R15W -> Format.fprintf fmt "r15w"
+    | R8B -> Format.fprintf fmt "r8b"
+    | R9B -> Format.fprintf fmt "r9b"
+    | R10B -> Format.fprintf fmt "r10b"
+    | R11B -> Format.fprintf fmt "r11b"
+    | R12B -> Format.fprintf fmt "r12b"
+    | R13B -> Format.fprintf fmt "r13b"
+    | R14B -> Format.fprintf fmt "r14b"
+    | R15B -> Format.fprintf fmt "r15b"
 
 
   let scale_to_ptr = function
@@ -505,11 +505,11 @@ module IntelPrinter = struct
     | Dword -> "4"
     | Qword -> "8"
 
-  
+
   let rec pp_memory_address operand_scale fmt mem =
     (match operand_scale with
-    | Some s -> Format.fprintf fmt "%s" (scale_to_ptr s)
-    | None -> Format.fprintf fmt "");
+     | Some s -> Format.fprintf fmt "%s" (scale_to_ptr s)
+     | None -> Format.fprintf fmt "");
     match mem with
     | RegAddr (r, None) -> Format.fprintf fmt "[%a]" pp_reg r
     | RegAddr (r, Some d) -> Format.fprintf fmt "[%a + %d]" pp_reg r d
@@ -528,17 +528,17 @@ module IntelPrinter = struct
         (match displacement with
          | None -> ""
          | Some d -> Format.asprintf " + %d" d)
-    
+
   and pp_value operand_scale fmt = function
     | Reg r -> pp_reg fmt r
     | Imm n -> Format.fprintf fmt "%d" n
     | Mem addr -> pp_memory_address operand_scale fmt addr
-  
-  
+
+
   let pp_instr fmt = function
     | Mov (scale, src, dst) -> (
-      Format.fprintf fmt "mov %a, %a" (pp_value scale) dst (pp_value scale) src
-    )
+        Format.fprintf fmt "mov %a, %a" (pp_value scale) dst (pp_value scale) src
+      )
     | Add (scale, src, dst) -> Format.fprintf fmt "add %a, %a" (pp_value scale) dst (pp_value scale) src
     | Sub (scale, src, dst) -> Format.fprintf fmt "sub %a, %a" (pp_value scale) dst (pp_value scale) src
     | Push value -> Format.fprintf fmt "push %a" (pp_value None) value
@@ -548,13 +548,13 @@ module IntelPrinter = struct
     | Jmp label -> Format.fprintf fmt "jmp %s" label
     | Label name -> Format.fprintf fmt "%s:" name
     | Jcc (cond, value) ->
-        Format.fprintf fmt "j%s %s" (cond_suffix cond) value
+      Format.fprintf fmt "j%s %s" (cond_suffix cond) value
     | Cmov (scale, cond, src, dst) ->
-        Format.fprintf fmt "cmov%s %a, %a" (cond_suffix cond) (pp_value scale) dst (pp_value scale) src
+      Format.fprintf fmt "cmov%s %a, %a" (cond_suffix cond) (pp_value scale) dst (pp_value scale) src
     | Cmp (scale, lop, rop) ->
-        Format.fprintf fmt "cmp %a, %a" (pp_value scale) rop (pp_value scale) lop
+      Format.fprintf fmt "cmp %a, %a" (pp_value scale) rop (pp_value scale) lop
     | Lea (reg, addr) ->
-        Format.fprintf fmt "lea %a, %a" pp_reg reg (pp_memory_address None) addr
+      Format.fprintf fmt "lea %a, %a" pp_reg reg (pp_memory_address None) addr
     | Syscall -> Format.fprintf fmt "syscall"
     | Annotation formater -> Format.fprintf fmt "# %a" formater ()
 

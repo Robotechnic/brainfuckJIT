@@ -50,21 +50,21 @@ let compile_left_instr count check_overflow n =
   let strategy = overflow_strategy check_overflow count (-n) in
   match strategy with
   | Check ->
-      let left_label = fresh_label () in
-      [
-        sub ~scale:Qword (imm n) pointer;
-        jcc GREATER_EQUAL left_label;
-        add ~scale:Qword (imm 30000) pointer; (* wrap around if negative *)
-        label left_label;
-      ]
+    let left_label = fresh_label () in
+    [
+      sub ~scale:Qword (imm n) pointer;
+      jcc GREATER_EQUAL left_label;
+      add ~scale:Qword (imm 30000) pointer; (* wrap around if negative *)
+      label left_label;
+    ]
   | WrapAround ->
-      [
-        add ~scale:Qword (imm (30000 - n)) pointer; (* wrap around because we know it will be negative *)
-      ]
+    [
+      add ~scale:Qword (imm (30000 - n)) pointer; (* wrap around because we know it will be negative *)
+    ]
   | Nothing ->
-      [
-        sub ~scale:Qword (imm n) pointer;
-      ]
+    [
+      sub ~scale:Qword (imm n) pointer;
+    ]
 
 let compile_right_instr count check_overflow n =
   let strategy = overflow_strategy check_overflow count n in
@@ -89,34 +89,34 @@ let compile_right_instr count check_overflow n =
 
 let compile_output prev_io =
   (match prev_io with
-  | Ast.NoIO -> [
-      mov (imm 1) (Reg RAX); (* syscall number for sys_write *)
-      mov (imm 1) (Reg RDI); (* file descriptor 1 (stdout) *)
-      mov (imm 1) (Reg RDX); (* number of bytes to write *)
-    ]
-  | Ast.IoInput 
-  | Ast.MixedIO -> [
-      mov (imm 1) (Reg RAX); (* syscall number for sys_write *)
-      mov (imm 1) (Reg RDI); (* file descriptor 1 (stdout) *)
-    ]
-  | Ast.IoOutput -> []) @ [
+   | Ast.NoIO -> [
+       mov (imm 1) (Reg RAX); (* syscall number for sys_write *)
+       mov (imm 1) (Reg RDI); (* file descriptor 1 (stdout) *)
+       mov (imm 1) (Reg RDX); (* number of bytes to write *)
+     ]
+   | Ast.IoInput 
+   | Ast.MixedIO -> [
+       mov (imm 1) (Reg RAX); (* syscall number for sys_write *)
+       mov (imm 1) (Reg RDI); (* file descriptor 1 (stdout) *)
+     ]
+   | Ast.IoOutput -> []) @ [
     lea RSI pointer_addr;
     syscall ()
   ], Ast.IoOutput
-  
+
 let compile_input prev_io =
   (match prev_io with
-  | Ast.NoIO -> [
-      mov (imm 0) (Reg RAX); (* syscall number for sys_read *)
-      mov (imm 0) (Reg RDI); (* file descriptor 0 (stdin) *)
-      mov (imm 1) (Reg RDX); (* number of bytes to read *)
-    ]
-  | Ast.IoOutput 
-  | Ast.MixedIO -> [
-      mov (imm 0) (Reg RAX); (* syscall number for sys_read *)
-      mov (imm 0) (Reg RDI); (* file descriptor 0 (stdin) *)
-    ]
-  | Ast.IoInput -> []) @ [
+   | Ast.NoIO -> [
+       mov (imm 0) (Reg RAX); (* syscall number for sys_read *)
+       mov (imm 0) (Reg RDI); (* file descriptor 0 (stdin) *)
+       mov (imm 1) (Reg RDX); (* number of bytes to read *)
+     ]
+   | Ast.IoOutput 
+   | Ast.MixedIO -> [
+       mov (imm 0) (Reg RAX); (* syscall number for sys_read *)
+       mov (imm 0) (Reg RDI); (* file descriptor 0 (stdin) *)
+     ]
+   | Ast.IoInput -> []) @ [
     lea RSI pointer_addr;
     syscall ()
   ], Ast.IoInput
@@ -125,35 +125,35 @@ let compile_input prev_io =
 let compile (prog: Ast.ast) =
   let rec aux ((count, check_overflow, prev_io) as acc) = function
     | Ast.Add n ->
-        [ add ~scale:Byte (imm n) (Mem pointer_addr) ], acc
+      [ add ~scale:Byte (imm n) (Mem pointer_addr) ], acc
     | Ast.Sub n ->
-        [ sub ~scale:Byte (imm n) (Mem pointer_addr) ], acc
+      [ sub ~scale:Byte (imm n) (Mem pointer_addr) ], acc
     | Ast.Left n ->
       compile_left_instr count check_overflow n, (count - n, check_overflow, prev_io)
     | Ast.Right n ->
       compile_right_instr count check_overflow n, (count + n, check_overflow, prev_io)
     | Ast.Output ->
-        let (output_instr, new_prev_io) = compile_output prev_io in
-        output_instr, (count, check_overflow, new_prev_io)
+      let (output_instr, new_prev_io) = compile_output prev_io in
+      output_instr, (count, check_overflow, new_prev_io)
     | Ast.Input ->
-        let (input_instr, new_prev_io) = compile_input prev_io in
-        input_instr, (count, check_overflow, new_prev_io)
+      let (input_instr, new_prev_io) = compile_input prev_io in
+      input_instr, (count, check_overflow, new_prev_io)
     | Ast.ZeroCell ->
-        [ mov ~scale:Byte (imm 0) (Mem pointer_addr) ], (count, check_overflow, prev_io)
+      [ mov ~scale:Byte (imm 0) (Mem pointer_addr) ], (count, check_overflow, prev_io)
     | Ast.Program (_,instrs) ->
       let (body, _, _, _) = List.fold_left (fun (body, count, check_overflow, prev_io) element ->
-        let (new_body, (new_count, new_overflow, new_prev_io)) = aux (count, check_overflow, prev_io) element in
-        (body @ new_body, new_count, new_overflow || check_overflow, new_prev_io)
-      ) ([], count, check_overflow, Ast.NoIO) instrs in
+          let (new_body, (new_count, new_overflow, new_prev_io)) = aux (count, check_overflow, prev_io) element in
+          (body @ new_body, new_count, new_overflow || check_overflow, new_prev_io)
+        ) ([], count, check_overflow, Ast.NoIO) instrs in
       body, (count, check_overflow, prev_io)
     | Ast.Loop (balance, _, last_io, body) ->
       let start_label = fresh_label () in
       let end_label = start_label ^ "_end" in
       let check_overflow = check_overflow || should_check_overflow balance in
       let (body, _, _, _) = List.fold_left (fun (body, count, check_overflow, prev_io) element -> 
-        let (new_body, (new_count, new_overflow, prev_io)) = aux (count, check_overflow, prev_io) element in
-        (body @ new_body, new_count, new_overflow, prev_io)
-      ) ([], count, check_overflow, Ast.join_io last_io prev_io) body in
+          let (new_body, (new_count, new_overflow, prev_io)) = aux (count, check_overflow, prev_io) element in
+          (body @ new_body, new_count, new_overflow, prev_io)
+        ) ([], count, check_overflow, Ast.join_io last_io prev_io) body in
       [
         label start_label;
         cmp ~scale:Byte (imm 0) (Mem pointer_addr);

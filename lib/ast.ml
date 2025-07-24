@@ -43,18 +43,18 @@ type ast =
 let rec pp fmt ast =
   match ast with
   | Program (lr, stmts) ->
-      Format.fprintf fmt "@[<v 2>Program (%d):@,%a@]@." lr
-        (Format.pp_print_list ~pp_sep:Format.pp_print_cut pp) stmts
+    Format.fprintf fmt "@[<v 2>Program (%d):@,%a@]@." lr
+      (Format.pp_print_list ~pp_sep:Format.pp_print_cut pp) stmts
   | Left n -> Format.fprintf fmt "Left %d" n
   | Right n -> Format.fprintf fmt "Right %d" n
   | Add n -> Format.fprintf fmt "Add %d" n
   | Sub n -> Format.fprintf fmt "Sub %d" n
   | Loop (balance, max_amplitude, last_io, stmts) ->
-      Format.fprintf fmt "@[<v 4>Loop (%a, %d) -> %a:@,%a@]"
-        pp_balance balance
-        max_amplitude
-        pp_io last_io
-        (Format.pp_print_list ~pp_sep:Format.pp_print_cut pp) stmts
+    Format.fprintf fmt "@[<v 4>Loop (%a, %d) -> %a:@,%a@]"
+      pp_balance balance
+      max_amplitude
+      pp_io last_io
+      (Format.pp_print_list ~pp_sep:Format.pp_print_cut pp) stmts
   | Input -> Format.fprintf fmt "Input"
   | Output -> Format.fprintf fmt "Output"
   | ZeroCell -> Format.fprintf fmt "ZeroCell"

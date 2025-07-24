@@ -13,7 +13,7 @@ let create_buffer () : instruction_buffer = {
 let push (buff: instruction_buffer) (data: char) =
   buff.buffer <- data :: buff.buffer;
   buff.size <- buff.size + 1
-  
+
 let push_many (buff: instruction_buffer) (data: char list) =
   buff.buffer <- List.rev_append data buff.buffer;
   buff.size <- buff.size + List.length data
@@ -59,10 +59,10 @@ let encode_rex ?(w = false) ?(r = false) ?(x = false) ?(b = false) (buff: instru
 
 let encode_immediate (size: int) (imm : int) (buff: instruction_buffer): instruction_buffer =
   let size = if size = -1 then
-    if imm >= -128 && imm <= 127 then 1
-    else 4
-  else
-    size 
+      if imm >= -128 && imm <= 127 then 1
+      else 4
+    else
+      size 
   in
   (* Ensure imm is within 32-bit signed integer range *)
   assert (Sys.int_size <= 32 || imm >= -0x80000000 && imm <= 0x7fffffff);
@@ -123,9 +123,9 @@ let encode_SIB ?base ?index ?scale () =
     Char.chr ((encode_SIB_scale s lsl 6) lor (encode_reg i lsl 3) lor encode_reg b)
   | _ -> 
     let err = Format.asprintf "Invalid SIB encoding, got base: %a, index: %a, scale: %a@."
-      (Format.pp_print_option ~none:(fun fmt () -> Format.fprintf fmt "none") Asm.IntelPrinter.pp_reg) base
-      (Format.pp_print_option ~none:(fun fmt () -> Format.fprintf fmt "none") Asm.IntelPrinter.pp_reg) index
-      (Format.pp_print_option ~none:(fun fmt () -> Format.fprintf fmt "none") Asm.pp_scale) scale in
+        (Format.pp_print_option ~none:(fun fmt () -> Format.fprintf fmt "none") Asm.IntelPrinter.pp_reg) base
+        (Format.pp_print_option ~none:(fun fmt () -> Format.fprintf fmt "none") Asm.IntelPrinter.pp_reg) index
+        (Format.pp_print_option ~none:(fun fmt () -> Format.fprintf fmt "none") Asm.pp_scale) scale in
     invalid_arg err
 
 
@@ -140,34 +140,34 @@ let encode_operands_reg_reg (r1: Asm.reg) (r2: Asm.reg) (buff: instruction_buffe
 
 let encode_operands_reg_mem (r: Asm.reg) (mem: Asm.memory_address) (buff: instruction_buffer): instruction_buffer =
   let modrm, sib, disp = (match mem with
-    | Asm.RegAddr (base, disp) ->
-      if Asm.is_stack_related_reg base then
-        encode_modrm (displacement_Mod disp) (encode_reg r) 0b100,
-        Option.some @@ encode_SIB ~base (), 
-        disp
-      else
-        encode_modrm (displacement_Mod disp) (encode_reg r) (encode_reg base),
+      | Asm.RegAddr (base, disp) ->
+        if Asm.is_stack_related_reg base then
+          encode_modrm (displacement_Mod disp) (encode_reg r) 0b100,
+          Option.some @@ encode_SIB ~base (), 
+          disp
+        else
+          encode_modrm (displacement_Mod disp) (encode_reg r) (encode_reg base),
+          None, 
+          disp
+      | Asm.DisplacementAddr { displacement; index = None; scale = None } ->
+        encode_modrm 0b00 (encode_reg r) 0b101,
         None, 
-        disp
-    | Asm.DisplacementAddr { displacement; index = None; scale = None } ->
-      encode_modrm 0b00 (encode_reg r) 0b101,
-      None, 
-      Some displacement
-    | Asm.DisplacementAddr { displacement; index = Some index; scale } ->
-      encode_modrm 0b01 (encode_reg r) 0b100,
-      Option.some @@  encode_SIB ~index ?scale:scale (), 
-      Some displacement
-    | Asm.MemAddr { base; index; scale; displacement } ->
-      encode_modrm (displacement_Mod displacement) (encode_reg r) 0b100,
-      Option.some @@ encode_SIB ~base ~index ?scale:scale (),
-      displacement
-    | _ ->
-      assert false
-  ) in
+        Some displacement
+      | Asm.DisplacementAddr { displacement; index = Some index; scale } ->
+        encode_modrm 0b01 (encode_reg r) 0b100,
+        Option.some @@  encode_SIB ~index ?scale:scale (), 
+        Some displacement
+      | Asm.MemAddr { base; index; scale; displacement } ->
+        encode_modrm (displacement_Mod displacement) (encode_reg r) 0b100,
+        Option.some @@ encode_SIB ~base ~index ?scale:scale (),
+        displacement
+      | _ ->
+        assert false
+    ) in
   push buff modrm;
   (match sib with
-  | None -> ()
-  | Some byte -> push buff byte);
+   | None -> ()
+   | Some byte -> push buff byte);
   match disp with
   | None -> buff
   | Some d ->  encode_immediate (-1) d buff
@@ -175,8 +175,8 @@ let encode_operands_reg_mem (r: Asm.reg) (mem: Asm.memory_address) (buff: instru
 
 let encode_instr_prefix ?prefix ?rex_w ?rex_r ?rex_x ?rex_b ~opcode (buff: instruction_buffer): instruction_buffer =
   (match prefix with
-    | None -> ()
-    | Some p -> push buff @@ Char.chr p);
+   | None -> ()
+   | Some p -> push buff @@ Char.chr p);
   encode_rex ?w:rex_w ?r:rex_r ?x:rex_x ?b:rex_b buff |> ignore;
   push_many buff (List.map Char.chr opcode);
   buff
@@ -200,89 +200,89 @@ let add scale src dst =
   | Reg RAX, Imm n ->
     encode_instr_prefix ~rex_w:true ~opcode:[0x05] |>> encode_immediate 4 n
   | Reg r, Imm n -> (
-    let rex_r = need_reg_extension r in
-    match reg_scale r with
-    | Byte ->
-      encode_instr_prefix ~rex_w:false ~rex_r ~opcode:[0x80] |>> encode_operands_reg_reg r AX |>> encode_immediate 1 n
-    | Word ->
-      if imm_size n = 1 then
-        encode_instr_prefix ~prefix:0x66 ~rex_r ~opcode:[0x83] |>> encode_operands_reg_reg r AX |>> encode_immediate 1 n
-      else
-        encode_instr_prefix ~prefix:0x66 ~rex_r ~opcode:[0x81] |>> encode_operands_reg_reg r AX |>> encode_immediate 2 n
-    | Dword ->
-      if imm_size n = 1 then
-        encode_instr_prefix ~rex_r ~opcode:[0x83] |>> encode_operands_reg_reg r AX |>> encode_immediate 1 n
-      else
-        encode_instr_prefix ~rex_r ~opcode:[0x81] |>> encode_operands_reg_reg r AX |>> encode_immediate 4 n
-    | Qword ->
-      if imm_size n = 1 then
-        encode_instr_prefix ~rex_w:true ~rex_r ~opcode:[0x83] |>> encode_operands_reg_reg r AX |>> encode_immediate 1 n
-      else
-        encode_instr_prefix ~rex_w:true ~rex_r ~opcode:[0x81] |>> encode_operands_reg_reg r AX |>> encode_immediate 4 n
-  )
+      let rex_r = need_reg_extension r in
+      match reg_scale r with
+      | Byte ->
+        encode_instr_prefix ~rex_w:false ~rex_r ~opcode:[0x80] |>> encode_operands_reg_reg r AX |>> encode_immediate 1 n
+      | Word ->
+        if imm_size n = 1 then
+          encode_instr_prefix ~prefix:0x66 ~rex_r ~opcode:[0x83] |>> encode_operands_reg_reg r AX |>> encode_immediate 1 n
+        else
+          encode_instr_prefix ~prefix:0x66 ~rex_r ~opcode:[0x81] |>> encode_operands_reg_reg r AX |>> encode_immediate 2 n
+      | Dword ->
+        if imm_size n = 1 then
+          encode_instr_prefix ~rex_r ~opcode:[0x83] |>> encode_operands_reg_reg r AX |>> encode_immediate 1 n
+        else
+          encode_instr_prefix ~rex_r ~opcode:[0x81] |>> encode_operands_reg_reg r AX |>> encode_immediate 4 n
+      | Qword ->
+        if imm_size n = 1 then
+          encode_instr_prefix ~rex_w:true ~rex_r ~opcode:[0x83] |>> encode_operands_reg_reg r AX |>> encode_immediate 1 n
+        else
+          encode_instr_prefix ~rex_w:true ~rex_r ~opcode:[0x81] |>> encode_operands_reg_reg r AX |>> encode_immediate 4 n
+    )
   | Mem m, Imm n -> (
-    match scale with
-    | Some Byte ->
-      encode_instr_prefix ~opcode:[0x80] |>> encode_operands_reg_mem AX m |>> encode_immediate 1 n
-    | Some Word ->
-      if imm_size n = 1 then
-        encode_instr_prefix ~prefix:0x66 ~opcode:[0x83] |>> encode_operands_reg_mem AX m |>> encode_immediate 1 n
-      else
-        encode_instr_prefix ~prefix:0x66 ~opcode:[0x81] |>> encode_operands_reg_mem AX m |>> encode_immediate 2 n
-    | Some Dword ->
-      if imm_size n = 1 then
-        encode_instr_prefix ~opcode:[0x83] |>> encode_operands_reg_mem AX m |>> encode_immediate 1 n
-      else
-        encode_instr_prefix ~opcode:[0x81] |>> encode_operands_reg_mem AX m |>> encode_immediate 4 n
-    | Some Qword ->
-      if imm_size n = 1 then
-        encode_instr_prefix ~rex_w:true ~opcode:[0x83] |>> encode_operands_reg_mem AX m |>> encode_immediate 1 n
-      else
-        encode_instr_prefix ~rex_w:true ~opcode:[0x81] |>> encode_operands_reg_mem AX m |>> encode_immediate 4 n
-    | None ->
-      assert false
-  )
+      match scale with
+      | Some Byte ->
+        encode_instr_prefix ~opcode:[0x80] |>> encode_operands_reg_mem AX m |>> encode_immediate 1 n
+      | Some Word ->
+        if imm_size n = 1 then
+          encode_instr_prefix ~prefix:0x66 ~opcode:[0x83] |>> encode_operands_reg_mem AX m |>> encode_immediate 1 n
+        else
+          encode_instr_prefix ~prefix:0x66 ~opcode:[0x81] |>> encode_operands_reg_mem AX m |>> encode_immediate 2 n
+      | Some Dword ->
+        if imm_size n = 1 then
+          encode_instr_prefix ~opcode:[0x83] |>> encode_operands_reg_mem AX m |>> encode_immediate 1 n
+        else
+          encode_instr_prefix ~opcode:[0x81] |>> encode_operands_reg_mem AX m |>> encode_immediate 4 n
+      | Some Qword ->
+        if imm_size n = 1 then
+          encode_instr_prefix ~rex_w:true ~opcode:[0x83] |>> encode_operands_reg_mem AX m |>> encode_immediate 1 n
+        else
+          encode_instr_prefix ~rex_w:true ~opcode:[0x81] |>> encode_operands_reg_mem AX m |>> encode_immediate 4 n
+      | None ->
+        assert false
+    )
   | Reg rsrc, Reg rdst -> (
-    let rex_r = need_reg_extension rdst in
-    let rex_b = need_reg_extension rsrc in
-    match reg_scale rsrc with
-    | Byte ->
-      encode_instr_prefix ~rex_r ~rex_b ~opcode:[0x00] |>> encode_operands_reg_reg rdst rsrc
-    | Word ->
-      encode_instr_prefix ~rex_r ~rex_b ~prefix:0x66 ~opcode:[0x01] |>> encode_operands_reg_reg rdst rsrc
-    | Dword ->
-      encode_instr_prefix ~rex_r ~rex_b ~opcode:[0x01] |>> encode_operands_reg_reg rdst rsrc
-    | Qword ->
-      encode_instr_prefix ~rex_w:true ~rex_r ~rex_b ~opcode:[0x01] |>> encode_operands_reg_reg rdst rsrc
-  )
+      let rex_r = need_reg_extension rdst in
+      let rex_b = need_reg_extension rsrc in
+      match reg_scale rsrc with
+      | Byte ->
+        encode_instr_prefix ~rex_r ~rex_b ~opcode:[0x00] |>> encode_operands_reg_reg rdst rsrc
+      | Word ->
+        encode_instr_prefix ~rex_r ~rex_b ~prefix:0x66 ~opcode:[0x01] |>> encode_operands_reg_reg rdst rsrc
+      | Dword ->
+        encode_instr_prefix ~rex_r ~rex_b ~opcode:[0x01] |>> encode_operands_reg_reg rdst rsrc
+      | Qword ->
+        encode_instr_prefix ~rex_w:true ~rex_r ~rex_b ~opcode:[0x01] |>> encode_operands_reg_reg rdst rsrc
+    )
   | Mem m, Reg rdst -> (
-    let rex_r = need_reg_extension rdst in
-    match scale with
-    | Some Byte ->
-      encode_instr_prefix ~rex_r ~opcode:[0x00] |>> encode_operands_reg_mem rdst m
-    | Some Word ->
-      encode_instr_prefix ~rex_r ~prefix:0x66 ~opcode:[0x01] |>> encode_operands_reg_mem rdst m
-    | Some Dword ->
-      encode_instr_prefix ~rex_r ~opcode:[0x01] |>> encode_operands_reg_mem rdst m
-    | Some Qword ->
-      encode_instr_prefix ~rex_w:true ~rex_r ~opcode:[0x01] |>> encode_operands_reg_mem rdst m
-    | None ->
-      assert false
-  )
+      let rex_r = need_reg_extension rdst in
+      match scale with
+      | Some Byte ->
+        encode_instr_prefix ~rex_r ~opcode:[0x00] |>> encode_operands_reg_mem rdst m
+      | Some Word ->
+        encode_instr_prefix ~rex_r ~prefix:0x66 ~opcode:[0x01] |>> encode_operands_reg_mem rdst m
+      | Some Dword ->
+        encode_instr_prefix ~rex_r ~opcode:[0x01] |>> encode_operands_reg_mem rdst m
+      | Some Qword ->
+        encode_instr_prefix ~rex_w:true ~rex_r ~opcode:[0x01] |>> encode_operands_reg_mem rdst m
+      | None ->
+        assert false
+    )
   | Reg rsrc, Mem m -> (
-    let rex_r = need_reg_extension rsrc in
-    match scale with
-    | Some Byte ->
-      encode_instr_prefix ~rex_r ~opcode:[0x02] |>> encode_operands_reg_mem rsrc m
-    | Some Word ->
-      encode_instr_prefix ~rex_r ~prefix:0x66 ~opcode:[0x03] |>> encode_operands_reg_mem rsrc m
-    | Some Dword ->
-      encode_instr_prefix ~rex_r ~opcode:[0x03] |>> encode_operands_reg_mem rsrc m
-    | Some Qword ->
-      encode_instr_prefix ~rex_w:true ~rex_r ~opcode:[0x03] |>> encode_operands_reg_mem rsrc m
-    | None ->
-      assert false
-  )
+      let rex_r = need_reg_extension rsrc in
+      match scale with
+      | Some Byte ->
+        encode_instr_prefix ~rex_r ~opcode:[0x02] |>> encode_operands_reg_mem rsrc m
+      | Some Word ->
+        encode_instr_prefix ~rex_r ~prefix:0x66 ~opcode:[0x03] |>> encode_operands_reg_mem rsrc m
+      | Some Dword ->
+        encode_instr_prefix ~rex_r ~opcode:[0x03] |>> encode_operands_reg_mem rsrc m
+      | Some Qword ->
+        encode_instr_prefix ~rex_w:true ~rex_r ~opcode:[0x03] |>> encode_operands_reg_mem rsrc m
+      | None ->
+        assert false
+    )
   | _ -> assert false
 
 let sub scale src dst =
@@ -300,91 +300,91 @@ let sub scale src dst =
   | Reg RAX, Imm n ->
     encode_instr_prefix ~rex_w:true ~opcode:[0x2D] |>> encode_immediate 4 n
   | Reg r, Imm n -> (
-    let rex_r = need_reg_extension r in
-    match reg_scale r with
-    | Byte ->
-      encode_instr_prefix ~rex_w:false ~rex_r ~opcode:[0x80] |>> encode_operands_reg_reg r AX |>> encode_immediate 1 n
-    | Word ->
-      if imm_size n = 1 then
-        encode_instr_prefix ~prefix:0x66 ~rex_r ~opcode:[0x83] |>> encode_operands_reg_reg r AX |>> encode_immediate 1 n
-      else
-        encode_instr_prefix ~prefix:0x66 ~rex_r ~opcode:[0x81] |>> encode_operands_reg_reg r AX |>> encode_immediate 2 n
-    | Dword ->
-      if imm_size n = 1 then
-        encode_instr_prefix ~rex_r ~opcode:[0x83] |>> encode_operands_reg_reg r AX |>> encode_immediate 1 n
-      else
-        encode_instr_prefix ~rex_r ~opcode:[0x81] |>> encode_operands_reg_reg r AX |>> encode_immediate 4 n
-    | Qword ->
-      if imm_size n = 1 then
-        encode_instr_prefix ~rex_w:true ~rex_r ~opcode:[0x83] |>> encode_operands_reg_reg r AX |>> encode_immediate 1 n
-      else
-        encode_instr_prefix ~rex_w:true ~rex_r ~opcode:[0x81] |>> encode_operands_reg_reg r AX |>> encode_immediate 4 n
-  )
+      let rex_r = need_reg_extension r in
+      match reg_scale r with
+      | Byte ->
+        encode_instr_prefix ~rex_w:false ~rex_r ~opcode:[0x80] |>> encode_operands_reg_reg r AX |>> encode_immediate 1 n
+      | Word ->
+        if imm_size n = 1 then
+          encode_instr_prefix ~prefix:0x66 ~rex_r ~opcode:[0x83] |>> encode_operands_reg_reg r AX |>> encode_immediate 1 n
+        else
+          encode_instr_prefix ~prefix:0x66 ~rex_r ~opcode:[0x81] |>> encode_operands_reg_reg r AX |>> encode_immediate 2 n
+      | Dword ->
+        if imm_size n = 1 then
+          encode_instr_prefix ~rex_r ~opcode:[0x83] |>> encode_operands_reg_reg r AX |>> encode_immediate 1 n
+        else
+          encode_instr_prefix ~rex_r ~opcode:[0x81] |>> encode_operands_reg_reg r AX |>> encode_immediate 4 n
+      | Qword ->
+        if imm_size n = 1 then
+          encode_instr_prefix ~rex_w:true ~rex_r ~opcode:[0x83] |>> encode_operands_reg_reg r AX |>> encode_immediate 1 n
+        else
+          encode_instr_prefix ~rex_w:true ~rex_r ~opcode:[0x81] |>> encode_operands_reg_reg r AX |>> encode_immediate 4 n
+    )
   | Mem m, Imm n -> (
-    match scale with
-    | Some Byte ->
-      encode_instr_prefix ~opcode:[0x80] |>> encode_operands_reg_mem AX m |>> encode_immediate 1 n
-    | Some Word ->
-      if imm_size n = 1 then    
-        encode_instr_prefix ~prefix:0x66 ~opcode:[0x83] |>> encode_operands_reg_mem AX m |>> encode_immediate 1 n
-      else
-        encode_instr_prefix ~prefix:0x66 ~opcode:[0x81] |>> encode_operands_reg_mem AX m |>> encode_immediate 2 n
-    | Some Dword ->
-      if imm_size n = 1 then
-        encode_instr_prefix ~opcode:[0x83] |>> encode_operands_reg_mem AX m |>> encode_immediate 1 n
-      else
-        encode_instr_prefix ~opcode:[0x81] |>> encode_operands_reg_mem AX m |>> encode_immediate 4 n
-    | Some Qword ->
-      if imm_size n = 1 then
-        encode_instr_prefix ~rex_w:true ~opcode:[0x83] |>> encode_operands_reg_mem AX m |>> encode_immediate 1 n
-      else
-        encode_instr_prefix ~rex_w:true ~opcode:[0x81] |>> encode_operands_reg_mem AX m |>> encode_immediate 4 n
-    | None ->
-      assert false
-  )
+      match scale with
+      | Some Byte ->
+        encode_instr_prefix ~opcode:[0x80] |>> encode_operands_reg_mem AX m |>> encode_immediate 1 n
+      | Some Word ->
+        if imm_size n = 1 then    
+          encode_instr_prefix ~prefix:0x66 ~opcode:[0x83] |>> encode_operands_reg_mem AX m |>> encode_immediate 1 n
+        else
+          encode_instr_prefix ~prefix:0x66 ~opcode:[0x81] |>> encode_operands_reg_mem AX m |>> encode_immediate 2 n
+      | Some Dword ->
+        if imm_size n = 1 then
+          encode_instr_prefix ~opcode:[0x83] |>> encode_operands_reg_mem AX m |>> encode_immediate 1 n
+        else
+          encode_instr_prefix ~opcode:[0x81] |>> encode_operands_reg_mem AX m |>> encode_immediate 4 n
+      | Some Qword ->
+        if imm_size n = 1 then
+          encode_instr_prefix ~rex_w:true ~opcode:[0x83] |>> encode_operands_reg_mem AX m |>> encode_immediate 1 n
+        else
+          encode_instr_prefix ~rex_w:true ~opcode:[0x81] |>> encode_operands_reg_mem AX m |>> encode_immediate 4 n
+      | None ->
+        assert false
+    )
   | Reg rsrc, Reg rdst -> (
-    let rex_r = need_reg_extension rdst in
-    let rex_b = need_reg_extension rsrc in
-    match reg_scale rsrc with
-    | Byte ->
-      encode_instr_prefix ~rex_r ~rex_b ~opcode:[0x28] |>> encode_operands_reg_reg rdst rsrc
-    | Word ->
-      encode_instr_prefix ~rex_r ~rex_b ~prefix:0x66 ~opcode:[0x29] |>> encode_operands_reg_reg rdst rsrc
-    | Dword ->
-      encode_instr_prefix ~rex_r ~rex_b ~opcode:[0x29] |>> encode_operands_reg_reg rdst rsrc
-    | Qword ->
-      encode_instr_prefix ~rex_w:true ~rex_r ~rex_b ~opcode:[0x29] |>> encode_operands_reg_reg rdst rsrc
-  )
+      let rex_r = need_reg_extension rdst in
+      let rex_b = need_reg_extension rsrc in
+      match reg_scale rsrc with
+      | Byte ->
+        encode_instr_prefix ~rex_r ~rex_b ~opcode:[0x28] |>> encode_operands_reg_reg rdst rsrc
+      | Word ->
+        encode_instr_prefix ~rex_r ~rex_b ~prefix:0x66 ~opcode:[0x29] |>> encode_operands_reg_reg rdst rsrc
+      | Dword ->
+        encode_instr_prefix ~rex_r ~rex_b ~opcode:[0x29] |>> encode_operands_reg_reg rdst rsrc
+      | Qword ->
+        encode_instr_prefix ~rex_w:true ~rex_r ~rex_b ~opcode:[0x29] |>> encode_operands_reg_reg rdst rsrc
+    )
   | Mem m, Reg rdst -> (
-    let rex_r = need_reg_extension rdst in
-    match scale with
-    | Some Byte ->
-      encode_instr_prefix ~rex_r ~opcode:[0x28] |>> encode_operands_reg_mem rdst m
-    | Some Word ->
-      encode_instr_prefix ~rex_r ~prefix:0x66 ~opcode:[0x29] |>> encode_operands_reg_mem rdst m
-    | Some Dword ->
-      encode_instr_prefix ~rex_r ~opcode:[0x29] |>> encode_operands_reg_mem rdst m
-    | Some Qword ->
-      encode_instr_prefix ~rex_w:true ~rex_r ~opcode:[0x29] |>> encode_operands_reg_mem rdst m
-    | None ->
-      assert false
-  )
+      let rex_r = need_reg_extension rdst in
+      match scale with
+      | Some Byte ->
+        encode_instr_prefix ~rex_r ~opcode:[0x28] |>> encode_operands_reg_mem rdst m
+      | Some Word ->
+        encode_instr_prefix ~rex_r ~prefix:0x66 ~opcode:[0x29] |>> encode_operands_reg_mem rdst m
+      | Some Dword ->
+        encode_instr_prefix ~rex_r ~opcode:[0x29] |>> encode_operands_reg_mem rdst m
+      | Some Qword ->
+        encode_instr_prefix ~rex_w:true ~rex_r ~opcode:[0x29] |>> encode_operands_reg_mem rdst m
+      | None ->
+        assert false
+    )
   | Reg rsrc, Mem m -> (
-    let rex_r = need_reg_extension rsrc in
-    match scale with
-    | Some Byte ->
-      encode_instr_prefix ~rex_r ~opcode:[0x2A] |>> encode_operands_reg_mem rsrc m
-    | Some Word ->
-      encode_instr_prefix ~rex_r ~prefix:0x66 ~opcode:[0x2B] |>> encode_operands_reg_mem rsrc m
-    | Some Dword ->
-      encode_instr_prefix ~rex_r ~opcode:[0x2B] |>> encode_operands_reg_mem rsrc m
-    | Some Qword ->
-      encode_instr_prefix ~rex_w:true ~rex_r ~opcode:[0x2B] |>> encode_operands_reg_mem rsrc m
-    | None ->
-      assert false
-  )
+      let rex_r = need_reg_extension rsrc in
+      match scale with
+      | Some Byte ->
+        encode_instr_prefix ~rex_r ~opcode:[0x2A] |>> encode_operands_reg_mem rsrc m
+      | Some Word ->
+        encode_instr_prefix ~rex_r ~prefix:0x66 ~opcode:[0x2B] |>> encode_operands_reg_mem rsrc m
+      | Some Dword ->
+        encode_instr_prefix ~rex_r ~opcode:[0x2B] |>> encode_operands_reg_mem rsrc m
+      | Some Qword ->
+        encode_instr_prefix ~rex_w:true ~rex_r ~opcode:[0x2B] |>> encode_operands_reg_mem rsrc m
+      | None ->
+        assert false
+    )
   | _ -> assert false
-  
+
 
 let mov scale src dst =
   let open Asm in
@@ -393,65 +393,65 @@ let mov scale src dst =
     let rex_r = need_reg_extension r' in
     let rex_b = need_reg_extension r in
     (match reg_scale r with
-    | Byte ->
-      encode_instr_prefix ~rex_r ~rex_b ~opcode:[0x88] |>> encode_operands_reg_reg r' r
-    | Word ->
-      encode_instr_prefix ~rex_r ~rex_b ~prefix:0x66 ~opcode:[0x89] |>> encode_operands_reg_reg r' r
-    | Dword ->
-      encode_instr_prefix ~rex_r ~rex_b ~opcode:[0x89] |>> encode_operands_reg_reg r' r
-    | Qword ->
-      encode_instr_prefix ~rex_w:true ~rex_r ~rex_b ~opcode:[0x89] |>> encode_operands_reg_reg r' r)
+     | Byte ->
+       encode_instr_prefix ~rex_r ~rex_b ~opcode:[0x88] |>> encode_operands_reg_reg r' r
+     | Word ->
+       encode_instr_prefix ~rex_r ~rex_b ~prefix:0x66 ~opcode:[0x89] |>> encode_operands_reg_reg r' r
+     | Dword ->
+       encode_instr_prefix ~rex_r ~rex_b ~opcode:[0x89] |>> encode_operands_reg_reg r' r
+     | Qword ->
+       encode_instr_prefix ~rex_w:true ~rex_r ~rex_b ~opcode:[0x89] |>> encode_operands_reg_reg r' r)
   | Mem m, Reg r' ->
     let rex_r = need_reg_extension r' in
     (match scale with
-    | Some Byte ->
-      encode_instr_prefix ~rex_r ~opcode:[0x8A] |>> encode_operands_reg_mem r' m
-    | Some Word ->
-      encode_instr_prefix ~rex_r ~prefix:0x66 ~opcode:[0x8B] |>> encode_operands_reg_mem r' m
-    | Some Dword ->
-      encode_instr_prefix ~rex_r ~opcode:[0x8B] |>> encode_operands_reg_mem r' m
-    | Some Qword ->
-      encode_instr_prefix ~rex_w:true ~rex_r ~opcode:[0x8B] |>> encode_operands_reg_mem r' m
-    | None ->
-      assert false)
+     | Some Byte ->
+       encode_instr_prefix ~rex_r ~opcode:[0x8A] |>> encode_operands_reg_mem r' m
+     | Some Word ->
+       encode_instr_prefix ~rex_r ~prefix:0x66 ~opcode:[0x8B] |>> encode_operands_reg_mem r' m
+     | Some Dword ->
+       encode_instr_prefix ~rex_r ~opcode:[0x8B] |>> encode_operands_reg_mem r' m
+     | Some Qword ->
+       encode_instr_prefix ~rex_w:true ~rex_r ~opcode:[0x8B] |>> encode_operands_reg_mem r' m
+     | None ->
+       assert false)
   | Reg r, Mem m ->
     let rex_r = need_reg_extension r in
     (match scale with
-    | Some Byte ->
-      encode_instr_prefix ~rex_r ~opcode:[0x88] |>> encode_operands_reg_mem r m
-    | Some Word ->
-      encode_instr_prefix ~rex_r ~prefix:0x66 ~opcode:[0x89] |>> encode_operands_reg_mem r m
-    | Some Dword ->
-      encode_instr_prefix ~rex_r ~opcode:[0x89] |>> encode_operands_reg_mem r m
-    | Some Qword ->
-      encode_instr_prefix ~rex_w:true ~rex_r ~opcode:[0x89] |>> encode_operands_reg_mem r m
-    | None ->
-      assert false)
+     | Some Byte ->
+       encode_instr_prefix ~rex_r ~opcode:[0x88] |>> encode_operands_reg_mem r m
+     | Some Word ->
+       encode_instr_prefix ~rex_r ~prefix:0x66 ~opcode:[0x89] |>> encode_operands_reg_mem r m
+     | Some Dword ->
+       encode_instr_prefix ~rex_r ~opcode:[0x89] |>> encode_operands_reg_mem r m
+     | Some Qword ->
+       encode_instr_prefix ~rex_w:true ~rex_r ~opcode:[0x89] |>> encode_operands_reg_mem r m
+     | None ->
+       assert false)
   | Imm n, Reg r' ->
     let rex_r = need_reg_extension r' in
     (match reg_scale r' with
-    | Byte ->
-      encode_instr_prefix ~rex_r ~opcode:[0xB0] |>> encode_immediate 1 n
-    | Word ->
-      encode_instr_prefix ~rex_r ~prefix:0x66 ~opcode:[0xB8] |>> encode_immediate 2 n
-    | Dword ->
-      encode_instr_prefix ~rex_r ~opcode:[0xB8] |>> encode_immediate 4 n
-    | Qword ->
-      encode_instr_prefix ~rex_w:true ~rex_r ~opcode:[0xB8] |>> encode_immediate 4 n)
+     | Byte ->
+       encode_instr_prefix ~rex_r ~opcode:[0xB0] |>> encode_immediate 1 n
+     | Word ->
+       encode_instr_prefix ~rex_r ~prefix:0x66 ~opcode:[0xB8] |>> encode_immediate 2 n
+     | Dword ->
+       encode_instr_prefix ~rex_r ~opcode:[0xB8] |>> encode_immediate 4 n
+     | Qword ->
+       encode_instr_prefix ~rex_w:true ~rex_r ~opcode:[0xB8] |>> encode_immediate 4 n)
   | Imm n, Mem m ->
     (match scale with
-    | Some Byte ->
-      encode_instr_prefix ~opcode:[0xC6] |>> encode_operands_reg_mem AL m |>> encode_immediate 1 n
-    | Some Word ->
-      encode_instr_prefix ~prefix:0x66 ~opcode:[0xC7] |>> encode_operands_reg_mem AX m |>> encode_immediate 2 n
-    | Some Dword ->
-      encode_instr_prefix ~opcode:[0xC7] |>> encode_operands_reg_mem AX m |>> encode_immediate 4 n
-    | Some Qword ->
-      encode_instr_prefix ~rex_w:true ~opcode:[0xC7] |>> encode_operands_reg_mem AX m |>> encode_immediate 4 n
-    | None ->
-        assert false)
+     | Some Byte ->
+       encode_instr_prefix ~opcode:[0xC6] |>> encode_operands_reg_mem AL m |>> encode_immediate 1 n
+     | Some Word ->
+       encode_instr_prefix ~prefix:0x66 ~opcode:[0xC7] |>> encode_operands_reg_mem AX m |>> encode_immediate 2 n
+     | Some Dword ->
+       encode_instr_prefix ~opcode:[0xC7] |>> encode_operands_reg_mem AX m |>> encode_immediate 4 n
+     | Some Qword ->
+       encode_instr_prefix ~rex_w:true ~opcode:[0xC7] |>> encode_operands_reg_mem AX m |>> encode_immediate 4 n
+     | None ->
+       assert false)
   | _ -> assert false
-  
+
 let cmov src dst comp =
   let open Asm in
   let comp = match comp with
@@ -477,7 +477,7 @@ let cmov src dst comp =
     let rex_w = need_reg_extension rdst in
     encode_instr_prefix ~rex_w ~rex_r ~opcode:comp |>> encode_operands_reg_mem rdst m
   | _ -> assert false
-  
+
 let push value =
   let open Asm in
   match value with
@@ -510,10 +510,10 @@ let pop value =
 
 let ret buff =
   encode_instr_prefix ~opcode:[0xC3] buff
-  
+
 let syscall buff =
   encode_instr_prefix ~rex_w:true ~opcode:[0x0F; 0x05] buff
-  
+
 let label name buff =
   add_label buff name;
   buff
@@ -521,71 +521,71 @@ let label name buff =
 let call name buff =
   let addr = get_relative_address buff name in
   (match Asm.imm_scale addr with
-  | Asm.Byte
-  | Asm.Word ->
-    encode_instr_prefix ~prefix:0x66 ~opcode:[0xE8] |>> encode_immediate 2 addr
-  | Asm.Dword ->
-    encode_instr_prefix ~opcode:[0xE8] |>> encode_immediate 4 addr
-  | Asm.Qword ->
-    invalid_arg "Label is too far away for a call instruction")
-  buff
-  
+   | Asm.Byte
+   | Asm.Word ->
+     encode_instr_prefix ~prefix:0x66 ~opcode:[0xE8] |>> encode_immediate 2 addr
+   | Asm.Dword ->
+     encode_instr_prefix ~opcode:[0xE8] |>> encode_immediate 4 addr
+   | Asm.Qword ->
+     invalid_arg "Label is too far away for a call instruction")
+    buff
+
 
 let jmp name buff =
   let addr = get_relative_address buff name in
   (match Asm.imm_scale addr with
-  | Asm.Byte ->
-    encode_instr_prefix ~opcode:[0xEB] |>> encode_immediate 1 addr
-  | Asm.Word ->
-    encode_instr_prefix ~prefix:0x66 ~opcode:[0xE9] |>> encode_immediate 2 addr
-  | Asm.Dword ->
-    encode_instr_prefix ~opcode:[0xE9] |>> encode_immediate 4 addr
-  | Asm.Qword ->
-    invalid_arg "Label is too far away for a jmp instruction")
-  buff
+   | Asm.Byte ->
+     encode_instr_prefix ~opcode:[0xEB] |>> encode_immediate 1 addr
+   | Asm.Word ->
+     encode_instr_prefix ~prefix:0x66 ~opcode:[0xE9] |>> encode_immediate 2 addr
+   | Asm.Dword ->
+     encode_instr_prefix ~opcode:[0xE9] |>> encode_immediate 4 addr
+   | Asm.Qword ->
+     invalid_arg "Label is too far away for a jmp instruction")
+    buff
 
 let jcc condition name buff =
   let open Asm in
   let addr = get_relative_address buff name in
   (match imm_scale addr with
-  | Byte -> (
-    let opcode = match condition with
-      | LESS -> 0x7C
-      | LESS_EQUAL -> 0x7E
-      | GREATER -> 0x7F
-      | GREATER_EQUAL -> 0x7D 
-      | FLAG_Z
-      | ZERO
-      | EQUAL -> 0x74
-      | NOT_EQUAL -> 0x75
-      | FLAG_P -> 0x7A
-      | FLAG_S -> 0x78
-    in
-    encode_instr_prefix ~opcode:[opcode] |>> encode_immediate 1 addr
-  )
-  | Word
-  | Dword as s-> (
-    let opcode = match condition with
-      | LESS -> [0x0F; 0x8C]
-      | LESS_EQUAL -> [0x0F; 0x8E]
-      | GREATER -> [0x0F; 0x8F]
-      | GREATER_EQUAL -> [0x0F; 0x8D]
-      | FLAG_Z
-      | ZERO
-      | EQUAL -> [0x0F; 0x84]
-      | NOT_EQUAL -> [0x0F; 0x85]
-      | FLAG_P -> [0x0F; 0x8A]
-      | FLAG_S -> [0x0F; 0x88]
-    in
-    match s with
-    | Word ->
-      encode_instr_prefix ~prefix:0x66 ~opcode |>> encode_immediate 2 addr
-    | Dword ->
-      encode_instr_prefix ~opcode |>> encode_immediate 4 addr
-    | _ -> assert false
-  )
-  | Qword ->
-    invalid_arg "Label is too far away for a jcc instruction") buff
+   | Byte -> (
+       let opcode = match condition with
+         | LESS -> 0x7C
+         | LESS_EQUAL -> 0x7E
+         | GREATER -> 0x7F
+         | GREATER_EQUAL -> 0x7D 
+         | FLAG_Z
+         | ZERO
+         | EQUAL -> 0x74
+         | NOT_EQUAL -> 0x75
+         | FLAG_P -> 0x7A
+         | FLAG_S -> 0x78
+       in
+       encode_instr_prefix ~opcode:[opcode] |>> encode_immediate 1 addr
+     )
+   | Word
+   | Dword as s-> (
+       let opcode = match condition with
+         | LESS -> [0x0F; 0x8C]
+         | LESS_EQUAL -> [0x0F; 0x8E]
+         | GREATER -> [0x0F; 0x8F]
+         | GREATER_EQUAL -> [0x0F; 0x8D]
+         | FLAG_Z
+         | ZERO
+         | EQUAL -> [0x0F; 0x84]
+         | NOT_EQUAL -> [0x0F; 0x85]
+         | FLAG_P -> [0x0F; 0x8A]
+         | FLAG_S -> [0x0F; 0x88]
+       in
+       match s with
+       | Word ->
+         encode_instr_prefix ~prefix:0x66 ~opcode |>> encode_immediate 2 addr
+       | Dword ->
+         encode_instr_prefix ~opcode |>> encode_immediate 4 addr
+       | _ -> assert false
+     )
+   | Qword ->
+     invalid_arg "Label is too far away for a jcc instruction") buff
 
 let lea reg addr =
   (* For now only support 64 bits address *)
@@ -606,86 +606,86 @@ let cmp scale src dst =
   | Reg RAX, Imm n ->
     encode_instr_prefix ~rex_w:true ~opcode:[0x3D] |>> encode_immediate 4 n
   | Reg r, Imm n -> (
-    let rex_r = need_reg_extension r in
-    match reg_scale r with
-    | Byte ->
-      encode_instr_prefix ~rex_w:false ~rex_r ~opcode:[0x80] |>> encode_operands_reg_reg r AX |>> encode_immediate 1 n
-    | Word ->
-      if imm_size n = 1 then
-        encode_instr_prefix ~prefix:0x66 ~rex_r ~opcode:[0x83] |>> encode_operands_reg_reg r AX |>> encode_immediate 1 n
-      else
-        encode_instr_prefix ~prefix:0x66 ~rex_r ~opcode:[0x81] |>> encode_operands_reg_reg r AX |>> encode_immediate 2 n
-    | Dword ->
-      if imm_size n = 1 then 
-        encode_instr_prefix ~rex_r ~opcode:[0x83] |>> encode_operands_reg_reg r AX |>> encode_immediate 1 n
-      else
-        encode_instr_prefix ~rex_r ~opcode:[0x81] |>> encode_operands_reg_reg r AX |>> encode_immediate 4 n
-    | Qword ->
-      if imm_size n = 1 then
-        encode_instr_prefix ~rex_w:true ~rex_r ~opcode:[0x83] |>> encode_operands_reg_reg r AX |>> encode_immediate 1 n
-      else
-        encode_instr_prefix ~rex_w:true ~rex_r ~opcode:[0x81] |>> encode_operands_reg_reg r AX |>> encode_immediate 4 n
-  )
+      let rex_r = need_reg_extension r in
+      match reg_scale r with
+      | Byte ->
+        encode_instr_prefix ~rex_w:false ~rex_r ~opcode:[0x80] |>> encode_operands_reg_reg r AX |>> encode_immediate 1 n
+      | Word ->
+        if imm_size n = 1 then
+          encode_instr_prefix ~prefix:0x66 ~rex_r ~opcode:[0x83] |>> encode_operands_reg_reg r AX |>> encode_immediate 1 n
+        else
+          encode_instr_prefix ~prefix:0x66 ~rex_r ~opcode:[0x81] |>> encode_operands_reg_reg r AX |>> encode_immediate 2 n
+      | Dword ->
+        if imm_size n = 1 then 
+          encode_instr_prefix ~rex_r ~opcode:[0x83] |>> encode_operands_reg_reg r AX |>> encode_immediate 1 n
+        else
+          encode_instr_prefix ~rex_r ~opcode:[0x81] |>> encode_operands_reg_reg r AX |>> encode_immediate 4 n
+      | Qword ->
+        if imm_size n = 1 then
+          encode_instr_prefix ~rex_w:true ~rex_r ~opcode:[0x83] |>> encode_operands_reg_reg r AX |>> encode_immediate 1 n
+        else
+          encode_instr_prefix ~rex_w:true ~rex_r ~opcode:[0x81] |>> encode_operands_reg_reg r AX |>> encode_immediate 4 n
+    )
   | Mem m, Imm n -> (
-    match scale with
-    | Some Byte ->
-      encode_instr_prefix ~opcode:[0x80] |>> encode_operands_reg_mem AX m |>> encode_immediate 1 n
-    | Some Word ->
-      if imm_size n = 1 then
-        encode_instr_prefix ~prefix:0x66 ~opcode:[0x83] |>> encode_operands_reg_mem AX m |>> encode_immediate 1 n
-      else
-        encode_instr_prefix ~prefix:0x66 ~opcode:[0x81] |>> encode_operands_reg_mem AX m |>> encode_immediate 2 n
-    | Some Dword ->
-      if imm_size n = 1 then
-        encode_instr_prefix ~opcode:[0x83] |>> encode_operands_reg_mem AX m |>> encode_immediate 1 n
-      else
-        encode_instr_prefix ~opcode:[0x81] |>> encode_operands_reg_mem AX m |>> encode_immediate 4 n
-    | Some Qword ->
-      if imm_size n = 1 then
-        encode_instr_prefix ~rex_w:true ~opcode:[0x83] |>> encode_operands_reg_mem AX m |>> encode_immediate 1 n
-      else
-        encode_instr_prefix ~rex_w:true ~opcode:[0x81] |>> encode_operands_reg_mem AX m |>> encode_immediate 4 n
-    | None ->
-      assert false)
+      match scale with
+      | Some Byte ->
+        encode_instr_prefix ~opcode:[0x80] |>> encode_operands_reg_mem AX m |>> encode_immediate 1 n
+      | Some Word ->
+        if imm_size n = 1 then
+          encode_instr_prefix ~prefix:0x66 ~opcode:[0x83] |>> encode_operands_reg_mem AX m |>> encode_immediate 1 n
+        else
+          encode_instr_prefix ~prefix:0x66 ~opcode:[0x81] |>> encode_operands_reg_mem AX m |>> encode_immediate 2 n
+      | Some Dword ->
+        if imm_size n = 1 then
+          encode_instr_prefix ~opcode:[0x83] |>> encode_operands_reg_mem AX m |>> encode_immediate 1 n
+        else
+          encode_instr_prefix ~opcode:[0x81] |>> encode_operands_reg_mem AX m |>> encode_immediate 4 n
+      | Some Qword ->
+        if imm_size n = 1 then
+          encode_instr_prefix ~rex_w:true ~opcode:[0x83] |>> encode_operands_reg_mem AX m |>> encode_immediate 1 n
+        else
+          encode_instr_prefix ~rex_w:true ~opcode:[0x81] |>> encode_operands_reg_mem AX m |>> encode_immediate 4 n
+      | None ->
+        assert false)
   | Reg rsrc, Reg rdst -> (
-    let rex_r = need_reg_extension rdst in
-    let rex_b = need_reg_extension rsrc in
-    match reg_scale rsrc with
-    | Byte ->
-      encode_instr_prefix ~rex_r ~rex_b ~opcode:[0x38] |>> encode_operands_reg_reg rdst rsrc
-    | Word ->
-      encode_instr_prefix ~rex_r ~rex_b ~prefix:0x66 ~opcode:[0x39] |>> encode_operands_reg_reg rdst rsrc
-    | Dword ->
-      encode_instr_prefix ~rex_r ~rex_b ~opcode:[0x39] |>> encode_operands_reg_reg rdst rsrc
-    | Qword ->
-      encode_instr_prefix ~rex_w:true ~rex_r ~rex_b ~opcode:[0x39] |>> encode_operands_reg_reg rdst rsrc
-  )
+      let rex_r = need_reg_extension rdst in
+      let rex_b = need_reg_extension rsrc in
+      match reg_scale rsrc with
+      | Byte ->
+        encode_instr_prefix ~rex_r ~rex_b ~opcode:[0x38] |>> encode_operands_reg_reg rdst rsrc
+      | Word ->
+        encode_instr_prefix ~rex_r ~rex_b ~prefix:0x66 ~opcode:[0x39] |>> encode_operands_reg_reg rdst rsrc
+      | Dword ->
+        encode_instr_prefix ~rex_r ~rex_b ~opcode:[0x39] |>> encode_operands_reg_reg rdst rsrc
+      | Qword ->
+        encode_instr_prefix ~rex_w:true ~rex_r ~rex_b ~opcode:[0x39] |>> encode_operands_reg_reg rdst rsrc
+    )
   | Mem m, Reg rdst -> (
-    let rex_r = need_reg_extension rdst in
-    match scale with
-    | Some Byte ->
-      encode_instr_prefix ~rex_r ~opcode:[0x38] |>> encode_operands_reg_mem rdst m
-    | Some Word ->
-      encode_instr_prefix ~rex_r ~prefix:0x66 ~opcode:[0x39] |>> encode_operands_reg_mem rdst m
-    | Some Dword ->
-      encode_instr_prefix ~rex_r ~opcode:[0x39] |>> encode_operands_reg_mem rdst m
-    | Some Qword ->
-      encode_instr_prefix ~rex_w:true ~rex_r ~opcode:[0x39] |>> encode_operands_reg_mem rdst m
-    | None ->
-      assert false)
+      let rex_r = need_reg_extension rdst in
+      match scale with
+      | Some Byte ->
+        encode_instr_prefix ~rex_r ~opcode:[0x38] |>> encode_operands_reg_mem rdst m
+      | Some Word ->
+        encode_instr_prefix ~rex_r ~prefix:0x66 ~opcode:[0x39] |>> encode_operands_reg_mem rdst m
+      | Some Dword ->
+        encode_instr_prefix ~rex_r ~opcode:[0x39] |>> encode_operands_reg_mem rdst m
+      | Some Qword ->
+        encode_instr_prefix ~rex_w:true ~rex_r ~opcode:[0x39] |>> encode_operands_reg_mem rdst m
+      | None ->
+        assert false)
   | Reg rsrc, Mem m -> (
-    let rex_r = need_reg_extension rsrc in
-    match scale with
-    | Some Byte ->
-      encode_instr_prefix ~rex_r ~opcode:[0x3A] |>> encode_operands_reg_mem rsrc m
-    | Some Word ->
-      encode_instr_prefix ~rex_r ~prefix:0x66 ~opcode:[0x3B] |>> encode_operands_reg_mem rsrc m
-    | Some Dword ->
-      encode_instr_prefix ~rex_r ~opcode:[0x3B] |>> encode_operands_reg_mem rsrc m
-    | Some Qword ->
-      encode_instr_prefix ~rex_w:true ~rex_r ~opcode:[0x3B] |>> encode_operands_reg_mem rsrc m
-    | None ->
-      assert false)
+      let rex_r = need_reg_extension rsrc in
+      match scale with
+      | Some Byte ->
+        encode_instr_prefix ~rex_r ~opcode:[0x3A] |>> encode_operands_reg_mem rsrc m
+      | Some Word ->
+        encode_instr_prefix ~rex_r ~prefix:0x66 ~opcode:[0x3B] |>> encode_operands_reg_mem rsrc m
+      | Some Dword ->
+        encode_instr_prefix ~rex_r ~opcode:[0x3B] |>> encode_operands_reg_mem rsrc m
+      | Some Qword ->
+        encode_instr_prefix ~rex_w:true ~rex_r ~opcode:[0x3B] |>> encode_operands_reg_mem rsrc m
+      | None ->
+        assert false)
   | _ -> assert false
 
 let encode_instr (instr: Asm.instr list): char list =
@@ -707,8 +707,8 @@ let encode_instr (instr: Asm.instr list): char list =
     | Asm.Cmp (scale, src, dst) -> ignore @@ cmp scale src dst buff
     | Asm.Annotation _ -> ()
   in
-    List.iter aux instr;
-    get_buffer buff
+  List.iter aux instr;
+  get_buffer buff
 
 
 let pp_hex_char fmt c =

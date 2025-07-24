@@ -22,7 +22,7 @@ end = struct
     if start < 0 || end_ < start || end_ > buff_len then
       invalid_arg "StringRange.create: invalid range";
     { start; end_; buff }
-    
+
   let is_empty range = range.start >= range.end_
 
   let consume range =
@@ -32,7 +32,7 @@ end = struct
         {range with start = range.start + 1},
         String.get range.buff range.start
       )
-  
+
   let is_bf = function
     | '>' | '<' | '+' | '-' | '.' | ',' | '[' | ']' -> true
     | _ -> false

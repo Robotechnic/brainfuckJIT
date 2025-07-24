@@ -21,15 +21,15 @@ let parse_args () =
   Arg.parse
     speclist
     (fun arg ->
-      match options.input_file with
-      | None -> 
-        if not @@ Sys.file_exists arg then
-          raise (Arg.Bad ("Input file does not exist: " ^ arg));
-        if not @@ Sys.is_regular_file arg then
-          raise (Arg.Bad ("Input file is not a file: " ^ arg));
-        options.input_file <- Some arg
-      | Some _ -> 
-        raise (Arg.Bad "Only one input file is allowed."))
+       match options.input_file with
+       | None -> 
+         if not @@ Sys.file_exists arg then
+           raise (Arg.Bad ("Input file does not exist: " ^ arg));
+         if not @@ Sys.is_regular_file arg then
+           raise (Arg.Bad ("Input file is not a file: " ^ arg));
+         options.input_file <- Some arg
+       | Some _ -> 
+         raise (Arg.Bad "Only one input file is allowed."))
     usage;
   options
 
@@ -41,9 +41,9 @@ let () =
     let open BrainfuckCompiler in
     let parsed = Parser.parse_file file in
     let parsed = if options.optimise then
-      Optimisation.optimise parsed
-    else
-      parsed
+        Optimisation.optimise parsed
+      else
+        parsed
     in
     if options.ast_output then
       Format.printf "AST:@.%a@." Ast.pp parsed
