@@ -161,7 +161,7 @@ let compile (prog: Ast.ast) =
       ] 
       @ body
       @ [
-        jmp start_label;
+        jmp end_label;
         label end_label;
       ], (count, check_overflow, Ast.join_io last_io prev_io)
   in
@@ -198,8 +198,4 @@ let output_c_file filename program =
   Format.fprintf fmt "return 0;@,";
   Format.fprintf fmt "}@]@."
 
-
-let encode_asm program =
-  let bin_program = List.fold_left (fun acc instr -> Encoder.encode_instr instr acc) [] program in
-  List.rev bin_program
 

@@ -32,9 +32,10 @@ let get_relative_address (buff: instruction_buffer) (label: string) : int =
     let addr = Hashtbl.find buff.labels label in
     addr - buff.size
   with Not_found ->
-    invalid_arg (Format.asprintf "Label %s not found" label)
-
-
+    invalid_arg (Format.asprintf "Label %s not found, available labels: %a"
+      label
+      (Format.pp_print_seq ~pp_sep:Format.pp_print_space Format.pp_print_string)
+      (Hashtbl.to_seq_keys buff.labels))
 
 (*
   Encodes a REX prefix in the instruction stream.
@@ -51,7 +52,7 @@ let encode_rex ?(w = false) ?(r = false) ?(x = false) ?(b = false) (buff: instru
     let r = if r then 1 else 0 in
     let x = if x then 1 else 0 in
     let b = if b then 1 else 0 in
-    push buff (Char.chr ((0x0100 lsl 4) lor (w lsl 3) lor (r lsl 2) lor (x lsl 1) lor b));
+    push buff (Char.chr ((0b0100 lsl 4) lor (w lsl 3) lor (r lsl 2) lor (x lsl 1) lor b));
     buff
 
 
@@ -121,6 +122,8 @@ let encode_SIB ?base ?index ?scale () =
     Char.chr ((encode_SIB_scale s lsl 6) lor (encode_reg i lsl 3) lor 0b101)
   | Some b, Some i, Some s ->
     Char.chr ((encode_SIB_scale s lsl 6) lor (encode_reg i lsl 3) lor encode_reg b)
+  | Some b, Some i, None ->
+    Char.chr ((0b00 lsl 6) lor (encode_reg i lsl 3) lor encode_reg b)
   | _ -> 
     let err = Format.asprintf "Invalid SIB encoding, got base: %a, index: %a, scale: %a@."
         (Format.pp_print_option ~none:(fun fmt () -> Format.fprintf fmt "none") Asm.IntelPrinter.pp_reg) base
@@ -220,7 +223,7 @@ let add scale src dst =
         else
           encode_instr_prefix ~rex_w:true ~rex_r ~opcode:[0x81] |>> encode_operands_reg_reg r AX |>> encode_immediate 4 n
     )
-  | Mem m, Imm n -> (
+  | Imm n, Mem m -> (
       match scale with
       | Some Byte ->
         encode_instr_prefix ~opcode:[0x80] |>> encode_operands_reg_mem AX m |>> encode_immediate 1 n
@@ -320,7 +323,7 @@ let sub scale src dst =
         else
           encode_instr_prefix ~rex_w:true ~rex_r ~opcode:[0x81] |>> encode_operands_reg_reg r AX |>> encode_immediate 4 n
     )
-  | Mem m, Imm n -> (
+  | Imm n, Mem m -> (
       match scale with
       | Some Byte ->
         encode_instr_prefix ~opcode:[0x80] |>> encode_operands_reg_mem AX m |>> encode_immediate 1 n
@@ -626,7 +629,7 @@ let cmp scale src dst =
         else
           encode_instr_prefix ~rex_w:true ~rex_r ~opcode:[0x81] |>> encode_operands_reg_reg r AX |>> encode_immediate 4 n
     )
-  | Mem m, Imm n -> (
+  | Imm n, Mem m -> (
       match scale with
       | Some Byte ->
         encode_instr_prefix ~opcode:[0x80] |>> encode_operands_reg_mem AX m |>> encode_immediate 1 n
@@ -688,7 +691,7 @@ let cmp scale src dst =
         assert false)
   | _ -> assert false
 
-let encode_instr (instr: Asm.instr list): char list =
+let encode_asm (instr: Asm.instr list): char list =
   let buff = create_buffer () in
   let aux = function
     | Asm.Add (scale, src, dst) -> ignore @@ add scale src dst buff
@@ -714,7 +717,7 @@ let encode_instr (instr: Asm.instr list): char list =
 let pp_hex_char fmt c =
   Format.fprintf fmt "0x%02X" (Char.code c)
 
-let pp_char_list fmt chars =
+let pp_buffer fmt chars =
   Format.fprintf fmt "@[<hov>%a@]"
     (Format.pp_print_list ~pp_sep:Format.pp_print_space pp_hex_char) chars
 

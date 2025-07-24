@@ -6,16 +6,18 @@ type options = {
   mutable intel_output: bool;
   mutable att_output: bool;
   mutable use_jit: bool;
+  mutable output_c_file: string option;
   mutable optimise: bool;
 }
 
 let parse_args () =
-  let options = { input_file = None; ast_output = false; intel_output = false; att_output = false; use_jit = false; optimise = false } in
+  let options = { input_file = None; ast_output = false; intel_output = false; att_output = false; use_jit = false; optimise = false; output_c_file = None } in
   let speclist = [
     ("-a", Arg.Bool (fun v -> options.ast_output <- v), "Print compiler output instead of interpreting it");
     ("-intel", Arg.Bool (fun v -> options.intel_output <- v), "Print assembly output instead of interpreting it");
     ("-att", Arg.Bool (fun v -> options.att_output <- v), "Print assembly output in AT&T syntax instead of Intel syntax");
     ("-jit", Arg.Bool (fun v -> options.use_jit <- v), "Use JIT compilation instead of interpreting");
+    ("-c", Arg.String (fun f -> options.output_c_file <- Some f), "Output compiled code to a C file");
     ("-O", Arg.Bool (fun v -> options.optimise <- v), "Enable optimisations");
   ] in
   Arg.parse
@@ -53,7 +55,10 @@ let () =
         Format.printf "Compiled Instructions (AT & T syntax):@.%a@." Asm.ATTPrinter.pp_program compiled
       else if options.intel_output then
         Format.printf "Compiled Instructions (Intel syntax):@.%a@." Asm.IntelPrinter.pp_program compiled
+      else if options.output_c_file <> None then
+        Compiler.output_c_file (Option.get options.output_c_file) compiled
       else if options.use_jit then
-        Compiler.output_c_file "asm_output.c" compiled)
+        let compiled = Encoder.encode_asm compiled in
+        Format.printf "Instructions:@.%a@." Encoder.pp_buffer compiled)
     else
       Interpreter.interpret parsed

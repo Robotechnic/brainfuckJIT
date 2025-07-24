@@ -200,10 +200,10 @@ let check_operands_size ?scale op1 op2 =
     | Imm n, Mem _
     | Mem _, Imm n -> 
       (match scale with
-       | Some s -> scale_size s = imm_size n
+       | Some s -> scale_size s >= imm_size n
        | None -> invalid_arg "Scale must be provided for memory operations")
     | Reg r, Imm n
-    | Imm n, Reg r -> reg_size r = imm_size n
+    | Imm n, Reg r -> reg_size r >= imm_size n
     | _ -> invalid_arg "Operands must be either both registers, or one register and one memory address, or one register and one immediate value"
   in
   if not size_match then
@@ -227,6 +227,7 @@ let cmov ?scale cond src dst =
   | _ -> failwith "Invalid CMOV instruction"
 
 let add ?scale src dst =
+  check_operands_size ?scale src dst;
   match src, dst with
   | Reg _, Reg _
   | Reg _, Mem _
@@ -236,6 +237,7 @@ let add ?scale src dst =
   | _ -> failwith "Invalid ADD instruction"
 
 let sub ?scale src dst =
+  check_operands_size ?scale src dst;
   match src, dst with
   | Reg _, Reg _
   | Reg _, Mem _
@@ -268,6 +270,7 @@ let jmp value = Jmp value
 let jcc cond value = Jcc (cond, value)
 
 let cmp ?scale lop rop =
+  check_operands_size ?scale lop rop;
   match lop, rop with
   | Reg _, Reg _
   | Reg _, Mem _
