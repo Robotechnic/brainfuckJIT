@@ -61,13 +61,13 @@ type instr =
   | Cmp of scale option * value * value
   | Push of value
   | Pop of value
-  | Call of value
+  | Call of string
   | Ret
   | Lea of reg * memory_address
   | Label of string
   | Jmp of string
   | Jcc of condition * string
-  | Anotation of (Format.formatter -> unit -> unit) 
+  | Annotation of (Format.formatter -> unit -> unit) 
   | Syscall
 
 let is_memory_address = function
@@ -97,6 +97,12 @@ let imm_size (imm: int) =
   else if imm >= -32768 && imm <= 32767 then 2
   else if imm >= -0x80000000 && imm <= 0x7FFFFFFF then 4
   else 8
+
+let imm_scale (imm: int) =
+  if imm >= -128 && imm <= 127 then Byte
+  else if imm >= -32768 && imm <= 32767 then Word
+  else if imm >= -0x80000000 && imm <= 0x7FFFFFFF then Dword
+  else Qword
 
 let scale_size = function
   | Byte -> 1
@@ -152,8 +158,7 @@ let is_64bit_mode instr =
   | Lea (reg, addr) ->
     reg64bit reg || val64bit (Mem addr)
   | Push v
-  | Pop v
-  | Call v -> 
+  | Pop v ->
     val64bit v
   | _ -> false
 
@@ -218,10 +223,7 @@ let cmov ?scale cond src dst =
   check_operands_size ?scale src dst;
   match src, dst with
   | Reg _, Reg _
-  | Reg _, Mem _
-  | Mem _, Reg _
-  | Imm _, Reg _
-  | Imm _, Mem _ -> Cmov (scale, cond, src, dst)
+  | Reg _, Mem _-> Cmov (scale, cond, src, dst)
   | _ -> failwith "Invalid CMOV instruction"
 
 let add ?scale src dst =
@@ -242,7 +244,14 @@ let sub ?scale src dst =
   | Imm _, Mem _ -> Sub (scale, src, dst)
   | _ -> failwith "Invalid SUB instruction"
 
-let push value = Push value
+let push value =
+  match value with
+  | Reg _ 
+  | Mem _ -> Push value
+  | Imm n ->
+    match imm_scale n with
+    | Qword -> failwith "PUSH with Qword immediate not allowed"
+    | _ -> Push (Imm n)
 
 let pop value =
   match value with
@@ -250,11 +259,7 @@ let pop value =
   | Mem _ -> Pop value
   | _ -> failwith "Invalid POP instruction"
 
-let call value =
-  match value with
-  | Reg _
-  | Mem _ -> Call value
-  | _ -> failwith "Invalid CALL instruction"
+let call value = Call value
 
 let ret () = Ret
 
@@ -402,7 +407,7 @@ module ATTPrinter = struct
     | Sub (scale, src, dst) -> Format.fprintf fmt "sub%s %a, %a" (scale_to_suffix scale) pp_value src pp_value dst
     | Push value -> Format.fprintf fmt "push %a" pp_value value
     | Pop value -> Format.fprintf fmt "pop %a" pp_value value
-    | Call value -> Format.fprintf fmt "call %a" pp_value value
+    | Call value -> Format.fprintf fmt "call %s" value
     | Ret -> Format.fprintf fmt "ret"
     | Jmp label -> Format.fprintf fmt "jmp %s" label
     | Label name -> Format.fprintf fmt "%s:" name
@@ -415,7 +420,7 @@ module ATTPrinter = struct
     | Lea (reg, addr) ->
         Format.fprintf fmt "lea %a, %a" pp_memory_address addr pp_reg reg
     | Syscall -> Format.fprintf fmt "syscall"
-    | Anotation formater -> Format.fprintf fmt "# %a" formater ()
+    | Annotation formater -> Format.fprintf fmt "# %a" formater ()
 
   let pp_program fmt program =
     Format.fprintf fmt "@[<v>%a@]"
@@ -538,7 +543,7 @@ module IntelPrinter = struct
     | Sub (scale, src, dst) -> Format.fprintf fmt "sub %a, %a" (pp_value scale) dst (pp_value scale) src
     | Push value -> Format.fprintf fmt "push %a" (pp_value None) value
     | Pop value -> Format.fprintf fmt "pop %a" (pp_value None) value
-    | Call value -> Format.fprintf fmt "call %a" (pp_value None) value
+    | Call value -> Format.fprintf fmt "call %s" value
     | Ret -> Format.fprintf fmt "ret"
     | Jmp label -> Format.fprintf fmt "jmp %s" label
     | Label name -> Format.fprintf fmt "%s:" name
@@ -551,7 +556,7 @@ module IntelPrinter = struct
     | Lea (reg, addr) ->
         Format.fprintf fmt "lea %a, %a" pp_reg reg (pp_memory_address None) addr
     | Syscall -> Format.fprintf fmt "syscall"
-    | Anotation formater -> Format.fprintf fmt "# %a" formater ()
+    | Annotation formater -> Format.fprintf fmt "# %a" formater ()
 
   let pp_program fmt program =
     Format.fprintf fmt "@[<v>%a@]"
