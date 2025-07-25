@@ -161,7 +161,7 @@ let compile (prog: Ast.ast) =
       ] 
       @ body
       @ [
-        jmp end_label;
+        jmp start_label;
         label end_label;
       ], (count, check_overflow, Ast.join_io last_io prev_io)
   in
