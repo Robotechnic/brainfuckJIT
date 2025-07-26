@@ -1,27 +1,47 @@
+module LabelMap = Map.Make(String)
+
 type instruction_buffer = {
-  mutable buffer: char list;
-  mutable size: int;
-  
-  labels: (string, int) Hashtbl.t; (* Program labels *)
-  waiting_labels: (int, string) Hashtbl.t; (* Labels waiting for their addresses to be resolved *)
+  buffer: char array;
+  size: int;
+  waiting_labels: (int * string) list; (* they are inserted in program order so it will work*)  
+  labels: int LabelMap.t; (* Program labels *)
 }
 
 let create_buffer () : instruction_buffer = {
-  buffer = [];
+  buffer = Array.make 1024 '\000';
   size = 0;
-  labels = Hashtbl.create 16;
-  waiting_labels = Hashtbl.create 16;
+  labels = LabelMap.empty;
+  waiting_labels = [];
 }
 
 let push (data: char) (buff: instruction_buffer) =
-  buff.buffer <- data :: buff.buffer;
-  buff.size <- buff.size + 1;
-  buff
+  let new_buffer = if buff.size >= Array.length buff.buffer then
+    let new_buffer = Array.make (Array.length buff.buffer * 2) '\000' in
+    Array.blit buff.buffer 0 new_buffer 0 buff.size; new_buffer
+  else
+    buff.buffer 
+  in 
+  Array.set new_buffer buff.size data;
+  {
+    buff with
+    buffer = new_buffer;
+    size = buff.size + 1;
+  }
 
 let push_many (data: char list) (buff: instruction_buffer) =
-  buff.buffer <- List.rev_append data buff.buffer;
-  buff.size <- buff.size + List.length data;
-  buff
+  let new_size = buff.size + List.length data in
+  let new_buffer = if new_size > Array.length buff.buffer then
+    let new_buffer = Array.make (max (Array.length buff.buffer * 2) new_size) '\000' in
+    Array.blit buff.buffer 0 new_buffer 0 buff.size; new_buffer
+  else
+    buff.buffer
+  in
+  List.iteri (fun i c -> Array.set new_buffer (buff.size + i) c) data;
+  {
+    buff with
+    buffer = new_buffer;
+    size = new_size;
+  }  
 
 let get_nth_byte (neg: bool) (n: int) (value: int) =
   let byte = (value lsr (n * 8)) land 0xFF in
@@ -30,30 +50,22 @@ let get_nth_byte (neg: bool) (n: int) (value: int) =
   else
     Char.chr byte
 
-let get_buffer (buff: instruction_buffer) : char list =
-  let rec solve_labels acc i = function
-    | [] -> acc
-    | byte :: rest as prog->
-      match Hashtbl.find_opt buff.waiting_labels i with
-      | Some label -> (
-        match Hashtbl.find_opt buff.labels label with
-        | None -> 
-          invalid_arg (Format.asprintf "Label %s not found at position %d" label i)
-        | Some addr ->
-          let relative_addr = addr - i - 1 in
-          let neg = relative_addr < 0 in
-          let acc = get_nth_byte neg 0 relative_addr :: 
-                    get_nth_byte neg 1 relative_addr :: 
-                    get_nth_byte neg 2 relative_addr :: 
-                    get_nth_byte neg 3 relative_addr :: acc in
-          match prog with
-          | c1::c2::c3::c4::rest ->
-            Format.eprintf "Label %s at position %d, relative address: %d, bytes: %02x %02x %02x %02x@." label i relative_addr (Char.code c1) (Char.code c2) (Char.code c3) (Char.code c4);
-            solve_labels acc (i - 4) rest
-          | _ -> assert false)
-      | None ->
-        solve_labels (byte :: acc) (i - 1) rest
-  in solve_labels [] (buff.size - 1) buff.buffer
+let get_buffer (buff: instruction_buffer) : char array =
+  let rec solve_labels = function
+  | [] -> Array.sub buff.buffer 0 buff.size
+  | (index, label)::rest ->
+    match LabelMap.find_opt label buff.labels with
+    | None -> 
+      invalid_arg (Format.asprintf "Label %s not found at position %d" label index)
+    | Some addr ->
+      let relative_addr = addr - index - 1 in
+      let neg = relative_addr < 0 in
+      Array.set buff.buffer (index) (get_nth_byte neg 3 relative_addr);
+      Array.set buff.buffer (index - 1) (get_nth_byte neg 2 relative_addr);
+      Array.set buff.buffer (index - 2) (get_nth_byte neg 1 relative_addr);
+      Array.set buff.buffer (index - 3) (get_nth_byte neg 0 relative_addr);
+      solve_labels rest
+  in solve_labels buff.waiting_labels
 
 
 let (|>>) (f1: instruction_buffer -> instruction_buffer) (f2: instruction_buffer -> instruction_buffer) =
@@ -62,18 +74,24 @@ let (|>>) (f1: instruction_buffer -> instruction_buffer) (f2: instruction_buffer
 let return buff = buff
 
 let add_label (label: string) (buff: instruction_buffer) =
-  if Hashtbl.mem buff.labels label then
+  if LabelMap.mem label buff.labels then
     invalid_arg (Format.asprintf "Label %s already exists" label)
   else
-    Hashtbl.add buff.labels label buff.size;
-    buff
+    {
+      buff with
+      labels = LabelMap.add label buff.size buff.labels;
+    }
 
-let get_relative_address (buff: instruction_buffer) (label: string) (operand_size: int) : int =
-  match Hashtbl.find_opt buff.labels label with
+let get_relative_address (buff: instruction_buffer) (label: string) (operand_size: int) : instruction_buffer * int =
+  match LabelMap.find_opt label buff.labels with
   | Some addr ->
-    addr - buff.size - operand_size
+    buff, addr - buff.size - operand_size
   | None ->
-    Hashtbl.replace buff.waiting_labels (buff.size + operand_size - 1) label; 0
+    {
+      buff with
+      waiting_labels = (buff.size + operand_size - 1, label) :: buff.waiting_labels;
+    }, 0
+
 
 (*
   Encodes a REX prefix in the instruction stream.
@@ -570,7 +588,7 @@ let label name =
   add_label name
 
 let call name buff =
-  let addr = get_relative_address buff name 5 in
+  let buff, addr = get_relative_address buff name 5 in
   (match Asm.imm_scale addr with
    | Asm.Byte
    | Asm.Word (* encode_instr_prefix ~prefix:0x66 ~opcode:[0xE8] |>> encode_immediate 2 addr *)
@@ -582,7 +600,7 @@ let call name buff =
 
 
 let jmp name buff =
-  let addr = get_relative_address buff name 5 in
+  let buff, addr = get_relative_address buff name 5 in
   (match Asm.imm_scale addr with
    | Asm.Byte (* encode_instr_prefix ~opcode:[0xEB] |>> encode_immediate 1 addr *)
    | Asm.Word
@@ -594,7 +612,7 @@ let jmp name buff =
 
 let jcc condition name buff =
   let open Asm in
-  let addr = get_relative_address buff name 6 in
+  let buff, addr = get_relative_address buff name 6 in
   (match imm_scale addr with
    | Byte (*-> (
        let opcode = match condition with
@@ -725,7 +743,7 @@ let cmp scale src dst =
         assert false)
   | _ -> assert false
 
-let encode_asm (instr: Asm.instr list): char list =
+let encode_asm (instr: Asm.instr list): char array =
   let buff = create_buffer () in
   let aux = function
     | Asm.Add (scale, src, dst) -> add scale src dst
@@ -752,5 +770,5 @@ let pp_hex_char fmt c =
 
 let pp_buffer fmt chars =
   Format.fprintf fmt "@[<hov>%a@]"
-    (Format.pp_print_list ~pp_sep:Format.pp_print_space pp_hex_char) chars
+    (Format.pp_print_array ~pp_sep:Format.pp_print_space pp_hex_char) chars
 
