@@ -49,7 +49,7 @@ let () =
     in
     if options.ast_output then
       Format.printf "AST:@.%a@." Ast.pp parsed
-    else if options.use_jit || options.att_output || options.intel_output then (
+    else if options.use_jit || options.att_output || options.intel_output || options.output_c_file <> None then (
       let compiled = Compiler.compile parsed in
       if options.att_output then
         Format.printf "Compiled Instructions (AT & T syntax):@.%a@." Asm.ATTPrinter.pp_program compiled
