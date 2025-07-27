@@ -1,0 +1,6 @@
+(library
+ (name executableArray)
+ (foreign_stubs
+  (language c)
+  (names executable_array_stubs executableArray)
+  (flags (:standard -O2 -Wall -Wextra))))
