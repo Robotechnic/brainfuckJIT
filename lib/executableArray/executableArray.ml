@@ -18,7 +18,7 @@ external execute : executable_array -> unit = "caml_executable_array_run_functio
 let execute array : unit -> unit =
   fun () -> 
     execute array
-    
+
 let iter f (array: executable_array) =
   let len = length array in
   for i = 0 to len - 1 do

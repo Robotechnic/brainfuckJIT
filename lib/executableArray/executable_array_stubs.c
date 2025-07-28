@@ -151,7 +151,9 @@ CAMLprim value caml_executable_array_run_function(value v) {
 	if (function_ptr == NULL) {
 		caml_raise_sys_error(caml_copy_string(strerror(errno)));
 	}
-	unsigned char buffer[30000];
+	unsigned char buffer[30000] = {0};
 	function_ptr(buffer);
+
+
 	CAMLreturn(Val_unit);
 }

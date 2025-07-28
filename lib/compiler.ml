@@ -10,7 +10,6 @@ Registers used:
 - R12: Index to the current cell (memory address)
 - R13: Temporary register for calculations
 - R14: Base address of the memory (used for pointer arithmetic)
-
 *)
 
 let fresh_label =
@@ -166,10 +165,16 @@ let compile (prog: Ast.ast) =
       ], (count, check_overflow, Ast.join_io last_io prev_io)
   in
   let function_begin = [
+    push (Reg R12);
+    push (Reg R13);
+    push (Reg R14);
     mov (Reg RDI) (Reg R14);
     mov (imm 0) (Reg R12);
   ] in
   let function_end = [
+    pop (Reg R14);
+    pop (Reg R13);
+    pop (Reg R12);
     ret ();
   ] in
   let (body, _) = aux (0, false, Ast.NoIO) prog in

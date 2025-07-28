@@ -533,7 +533,7 @@ let push value =
   let open Asm in
   match value with
   | Reg r ->
-    encode_instr_prefix ~opcode:[0x50] ~reg:r |>> encode_operands_reg_reg r RAX
+    encode_instr_prefix ~opcode:[0xFF] ~rm:(Reg r) |>> encode_operands_ext_reg 6 r
   | Mem m as mem->
     encode_instr_prefix ~opcode:[0xFF] ~rm:mem |>> encode_operands_reg_mem ~ext:6 m
   | Imm n ->
@@ -551,10 +551,10 @@ let push value =
 let pop value =
   let open Asm in
   match value with
-  | Reg r ->
-    encode_instr_prefix ~opcode:[0x58] ~reg:r |>> encode_operands_ext_reg 0 r
+  | Reg r as reg_dst ->
+    encode_instr_prefix ~opcode:[0x8F] ~rm:reg_dst |>> encode_operands_ext_reg 0 r
   | Mem m as mem_dst ->
-    encode_instr_prefix ~opcode:[0x8F] ~rm:mem_dst |>> encode_operands_reg_mem ~reg:AX m
+    encode_instr_prefix ~opcode:[0x8F] ~rm:mem_dst |>> encode_operands_reg_mem ~ext:0 m
   | _ -> assert false
 
 let ret buff =
