@@ -1,47 +1,26 @@
+open ExecutableArray
 module LabelMap = Map.Make(String)
 
+
 type instruction_buffer = {
-  buffer: char array;
-  size: int;
+  buffer: executable_array;
   waiting_labels: (int * string) list; (* they are inserted in program order so it will work*)  
   labels: int LabelMap.t; (* Program labels *)
 }
 
 let create_buffer () : instruction_buffer = {
-  buffer = Array.make 1024 '\000';
-  size = 0;
+  buffer = create_executable_array ();
   labels = LabelMap.empty;
   waiting_labels = [];
 }
 
-let push (data: char) (buff: instruction_buffer) =
-  let new_buffer = if buff.size >= Array.length buff.buffer then
-    let new_buffer = Array.make (Array.length buff.buffer * 2) '\000' in
-    Array.blit buff.buffer 0 new_buffer 0 buff.size; new_buffer
-  else
-    buff.buffer 
-  in 
-  Array.set new_buffer buff.size data;
-  {
-    buff with
-    buffer = new_buffer;
-    size = buff.size + 1;
-  }
-
 let push_many (data: char list) (buff: instruction_buffer) =
-  let new_size = buff.size + List.length data in
-  let new_buffer = if new_size > Array.length buff.buffer then
-    let new_buffer = Array.make (max (Array.length buff.buffer * 2) new_size) '\000' in
-    Array.blit buff.buffer 0 new_buffer 0 buff.size; new_buffer
-  else
-    buff.buffer
-  in
-  List.iteri (fun i c -> Array.set new_buffer (buff.size + i) c) data;
-  {
-    buff with
-    buffer = new_buffer;
-    size = new_size;
-  }  
+  List.iter (fun c -> push buff.buffer c) data;
+  buff
+
+let push (data: char) (buff: instruction_buffer) =
+  push buff.buffer data;
+  buff
 
 let get_nth_byte (neg: bool) (n: int) (value: int) =
   let byte = (value lsr (n * 8)) land 0xFF in
@@ -50,9 +29,9 @@ let get_nth_byte (neg: bool) (n: int) (value: int) =
   else
     Char.chr byte
 
-let get_buffer (buff: instruction_buffer) : char array =
+let get_buffer (buff: instruction_buffer) : executable_array =
   let rec solve_labels = function
-  | [] -> Array.sub buff.buffer 0 buff.size
+  | [] -> buff.buffer
   | (index, label)::rest ->
     match LabelMap.find_opt label buff.labels with
     | None -> 
@@ -60,10 +39,10 @@ let get_buffer (buff: instruction_buffer) : char array =
     | Some addr ->
       let relative_addr = addr - index - 1 in
       let neg = relative_addr < 0 in
-      Array.set buff.buffer (index) (get_nth_byte neg 3 relative_addr);
-      Array.set buff.buffer (index - 1) (get_nth_byte neg 2 relative_addr);
-      Array.set buff.buffer (index - 2) (get_nth_byte neg 1 relative_addr);
-      Array.set buff.buffer (index - 3) (get_nth_byte neg 0 relative_addr);
+      set buff.buffer (index) (get_nth_byte neg 3 relative_addr);
+      set buff.buffer (index - 1) (get_nth_byte neg 2 relative_addr);
+      set buff.buffer (index - 2) (get_nth_byte neg 1 relative_addr);
+      set buff.buffer (index - 3) (get_nth_byte neg 0 relative_addr);
       solve_labels rest
   in solve_labels buff.waiting_labels
 
@@ -79,17 +58,17 @@ let add_label (label: string) (buff: instruction_buffer) =
   else
     {
       buff with
-      labels = LabelMap.add label buff.size buff.labels;
+      labels = LabelMap.add label (length buff.buffer) buff.labels;
     }
 
 let get_relative_address (buff: instruction_buffer) (label: string) (operand_size: int) : instruction_buffer * int =
   match LabelMap.find_opt label buff.labels with
   | Some addr ->
-    buff, addr - buff.size - operand_size
+    buff, addr - (length buff.buffer) - operand_size
   | None ->
     {
       buff with
-      waiting_labels = (buff.size + operand_size - 1, label) :: buff.waiting_labels;
+      waiting_labels = ((length buff.buffer) + operand_size - 1, label) :: buff.waiting_labels;
     }, 0
 
 
@@ -743,7 +722,7 @@ let cmp scale src dst =
         assert false)
   | _ -> assert false
 
-let encode_asm (instr: Asm.instr list): char array =
+let encode_asm (instr: Asm.instr list): executable_array =
   let buff = create_buffer () in
   let aux = function
     | Asm.Add (scale, src, dst) -> add scale src dst
@@ -770,5 +749,4 @@ let pp_hex_char fmt c =
 
 let pp_buffer fmt chars =
   Format.fprintf fmt "@[<hov>%a@]"
-    (Format.pp_print_array ~pp_sep:Format.pp_print_space pp_hex_char) chars
-
+    (Format.pp_print_iter ExecutableArray.iter ~pp_sep:Format.pp_print_space pp_hex_char) chars

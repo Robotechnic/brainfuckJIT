@@ -47,3 +47,9 @@ val execute : executable_array -> unit -> unit
 	Execute the function stored in the executable array.
 	If the array is not executable, it also set the executable status to [true].
 *)
+
+val iter : (char -> unit) -> executable_array -> unit
+(** 
+	Iterate over the elements of the executable array, applying the given function to each element.
+	Raise ExecutableArrayError if the array is executable.
+*)

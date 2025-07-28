@@ -3,4 +3,4 @@
  (wrapped true)
  (modules parser ast asm interpreter compiler optimisation encoder)
  (libraries
-  unix))
+  unix executableArray))

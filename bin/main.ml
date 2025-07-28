@@ -59,6 +59,7 @@ let () =
         Compiler.output_c_file (Option.get options.output_c_file) compiled
       else if options.use_jit then
         let compiled = Encoder.encode_asm compiled in
-        Format.printf "Instructions:@.%a@." Encoder.pp_buffer compiled)
+        Format.printf "Instructions:@.%a@." Encoder.pp_buffer compiled;
+        ExecutableArray.execute compiled ())
     else
       Interpreter.interpret parsed

@@ -53,7 +53,7 @@ CAMLprim bool caml_executable_array_is_executable(value v) {
 	if (arr == NULL) {
 		caml_invalid_argument("caml_executable_array_is_executable: null executable array");
 	}
-	CAMLreturn(Val_bool(is_executable(arr)));
+	CAMLreturn(is_executable(arr));
 }
 
 CAMLprim int64_t caml_executable_array_length(value v) {
@@ -62,10 +62,10 @@ CAMLprim int64_t caml_executable_array_length(value v) {
 	if (arr == NULL) {
 		caml_invalid_argument("caml_executable_array_length: null executable array");
 	}
-	CAMLreturn(Int_val(sizeof_executable_array(arr)));
+	CAMLreturn(Val_int((int)sizeof_executable_array(arr)));
 }
 
-CAMLprim value caml_executable_array_get_nth(value v, value n) {
+CAMLprim value caml_executable_array_get(value v, value n) {
 	CAMLparam2(v, n);
 	const struct executableArray *arr = *(struct executableArray **)Data_custom_val(v);
 	size_t index = Int_val(n);
@@ -75,14 +75,14 @@ CAMLprim value caml_executable_array_get_nth(value v, value n) {
 	if (!in_bounds(arr, index)) {
 		caml_invalid_argument("caml_executable_array_get_nth: index out of bounds");
 	}
-	CAMLreturn(get_executable_array_nth(arr, index));
+	CAMLreturn(Val_int((int)get_executable_array_nth(arr, index)));
 }
 
-CAMLprim value caml_executable_array_set_nth(value v, value n, value char_val) {
+CAMLprim value caml_executable_array_set(value v, value n, value char_val) {
 	CAMLparam3(v, n, char_val);
 	struct executableArray *arr = *(struct executableArray **)Data_custom_val(v);
 	size_t index = Int_val(n);
-	char chr = Int_val(char_val);
+	unsigned char chr = Int_val(char_val) & 0xFF;
 	if (arr == NULL) {
 		caml_invalid_argument("caml_executable_array_set_nth: null executable array");
 	}
@@ -99,7 +99,7 @@ CAMLprim value caml_executable_array_set_nth(value v, value n, value char_val) {
 CAMLprim value caml_executable_array_push(value v, value char_val) {
 	CAMLparam2(v, char_val);
 	struct executableArray *arr = *(struct executableArray **)Data_custom_val(v);
-	char chr = (char)Int_val(char_val);
+	unsigned char chr = Int_val(char_val) & 0xFF;
 	if (arr == NULL) {
 		caml_invalid_argument("caml_executable_array_push: null executable array");
 	}
@@ -147,7 +147,7 @@ CAMLprim value caml_executable_array_run_function(value v) {
 	if (arr == NULL) {
 		caml_invalid_argument("caml_executable_array_run_function: null executable array");
 	}
-	const void (*function_ptr)(unsigned char *buffer) = get_function_pointer(arr);
+	void (*function_ptr)(unsigned char *buffer) = get_function_pointer(arr);
 	if (function_ptr == NULL) {
 		caml_raise_sys_error(caml_copy_string(strerror(errno)));
 	}

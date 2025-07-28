@@ -4,10 +4,11 @@
 #include <string.h>
 #include <stdlib.h>
 #include <unistd.h>
+#include <stdio.h>
 
 
 struct executableArray {
-	char *array;
+	unsigned char *array;
 	size_t size;
 	size_t capacity; // The size of the allocated memory in pages
 	bool is_executable; // Flag to indicate if the memory is executable
@@ -15,7 +16,7 @@ struct executableArray {
 
 struct executableArray *init_executable_array() {
 	const size_t page_size = getpagesize();
-	char* array = mmap(NULL, page_size, PROT_READ | PROT_WRITE,
+	unsigned char* array = mmap(NULL, page_size, PROT_READ | PROT_WRITE,
 		MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
 	if (array == MAP_FAILED) {
 		return NULL;
@@ -55,14 +56,14 @@ size_t sizeof_executable_array(const struct executableArray *arr) {
 	return arr->size;
 }
 
-char get_executable_array_nth(const struct executableArray *executable_array, size_t n) {
+unsigned char get_executable_array_nth(const struct executableArray *executable_array, size_t n) {
 	if (n >= executable_array->size) {
 		return 0;
 	}
 	return executable_array->array[n];
 }
 
-void set_executable_array_nth(struct executableArray *executable_array, size_t n, char value) {
+void set_executable_array_nth(struct executableArray *executable_array, size_t n, unsigned char value) {
 	if (executable_array->is_executable) {
 		return;
 	}
@@ -71,13 +72,13 @@ void set_executable_array_nth(struct executableArray *executable_array, size_t n
 	}
 }
 
-bool push_executable_array(struct executableArray *executable_array, char value) {
+bool push_executable_array(struct executableArray *executable_array, unsigned char value) {
 	if (executable_array->is_executable) {
 		return false;
 	}
 	if (executable_array->size >= executable_array->capacity) {
 		size_t new_capacity = executable_array->capacity + getpagesize();
-		char *new_array = mremap(executable_array->array, executable_array->capacity, new_capacity, MREMAP_MAYMOVE);
+		unsigned char *new_array = mremap(executable_array->array, executable_array->capacity, new_capacity, MREMAP_MAYMOVE);
 		if (new_array == MAP_FAILED) {
 			return false;
 		}
