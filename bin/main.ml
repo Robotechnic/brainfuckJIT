@@ -60,7 +60,7 @@ let () =
     in
     if options.ast_output then
       Format.printf "AST:@.%a@." Ast.pp parsed
-    else if options.use_jit || options.att_output || options.intel_output || options.output_c_file <> None then (
+    else if options.use_jit || options.att_output || options.intel_output || options.output_c_file <> None || options.hex_output then (
       let compiled = Compiler.compile parsed in
       if options.att_output then
         Format.printf "Compiled Instructions (AT & T syntax):@.%a@." Asm.ATTPrinter.pp_program compiled
@@ -73,6 +73,9 @@ let () =
         Format.printf "Hex Output:@.%a@." Encoder.pp_buffer compiled
       else if options.use_jit then
         let compiled = Encoder.encode_asm compiled in
-        ExecutableArray.execute compiled ())
+        let termio = Unix.tcgetattr Unix.stdin in
+        Unix.tcsetattr Unix.stdin Unix.TCSADRAIN { termio with Unix.c_icanon = false };
+        ExecutableArray.execute compiled ();
+        Unix.tcsetattr Unix.stdin Unix.TCSADRAIN termio)
     else
       Interpreter.interpret parsed

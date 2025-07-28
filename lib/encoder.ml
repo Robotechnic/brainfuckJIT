@@ -644,25 +644,25 @@ let cmp scale src dst =
     encode_instr_prefix ~opcode:[0x3D] |>> encode_immediate 4 n
   | Reg RAX, Imm n ->
     encode_instr_prefix ~x64:true ~opcode:[0x3D] |>> encode_immediate 4 n
-  | Imm n, Reg rdst -> (
+  | Imm n, (Reg rdst as reg_dst) -> (
       match reg_scale rdst with
       | Byte ->
-        encode_instr_prefix ~reg:rdst ~opcode:[0x80] |>> encode_operands_ext_reg 7 AX |>> encode_immediate 1 n
+        encode_instr_prefix ~rm:reg_dst ~opcode:[0x80] |>> encode_operands_ext_reg 7 rdst |>> encode_immediate 1 n
       | Word ->
         if imm_size n = 1 then
-          encode_instr_prefix ~prefix:0x66 ~reg:rdst ~opcode:[0x83] |>> encode_operands_ext_reg 7 AX |>> encode_immediate 1 n
+          encode_instr_prefix ~prefix:0x66 ~rm:reg_dst ~opcode:[0x83] |>> encode_operands_ext_reg 7 rdst |>> encode_immediate 1 n
         else
-          encode_instr_prefix ~prefix:0x66 ~reg:rdst ~opcode:[0x81] |>> encode_operands_ext_reg 7 AX |>> encode_immediate 2 n
+          encode_instr_prefix ~prefix:0x66 ~rm:reg_dst ~opcode:[0x81] |>> encode_operands_ext_reg 7 rdst |>> encode_immediate 2 n
       | Dword ->
         if imm_size n = 1 then 
-          encode_instr_prefix ~reg:rdst ~opcode:[0x83] |>> encode_operands_ext_reg 7 AX |>> encode_immediate 1 n
+          encode_instr_prefix ~rm:reg_dst ~opcode:[0x83] |>> encode_operands_ext_reg 7 rdst |>> encode_immediate 1 n
         else
-          encode_instr_prefix ~reg:rdst ~opcode:[0x81] |>> encode_operands_ext_reg 7 AX |>> encode_immediate 4 n
+          encode_instr_prefix ~rm:reg_dst ~opcode:[0x81] |>> encode_operands_ext_reg 7 rdst |>> encode_immediate 4 n
       | Qword ->
         if imm_size n = 1 then
-          encode_instr_prefix ~x64:true ~reg:rdst ~opcode:[0x83] |>> encode_operands_ext_reg 7 AX |>> encode_immediate 1 n
+          encode_instr_prefix ~x64:true ~rm:reg_dst ~opcode:[0x83] |>> encode_operands_ext_reg 7 rdst |>> encode_immediate 1 n
         else
-          encode_instr_prefix ~x64:true ~reg:rdst ~opcode:[0x81] |>> encode_operands_ext_reg 7 AX |>> encode_immediate 4 n
+          encode_instr_prefix ~x64:true ~rm:reg_dst ~opcode:[0x81] |>> encode_operands_ext_reg 7 rdst |>> encode_immediate 4 n
     )
   | Imm n, (Mem mdst as mem_dst)-> (
       match scale with
