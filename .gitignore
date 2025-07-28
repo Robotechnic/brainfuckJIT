@@ -38,3 +38,4 @@ _opam/
 .vscode
 a.out
 asm_output.c
+test.c
