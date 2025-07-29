@@ -10,6 +10,7 @@ Registers used:
 - R12: Index to the current cell (memory address)
 - R13: Temporary register for calculations
 - R14: Base address of the memory (used for pointer arithmetic)
+- R15: Used for temporary pointer indexing
 *)
 
 let fresh_label =
@@ -86,6 +87,103 @@ let compile_right_instr count check_overflow n =
       add ~scale:Qword (imm n) pointer;
     ]
 
+let optional_multiply reg m =
+  if m = 1 then
+    NoneInstr
+  else if m = 0 then
+    mov ~scale:Byte (imm 0) (Reg reg)
+  else
+    imul3 ~scale:Byte reg (Reg reg) (imm m)
+
+let compile_op_cell_to_left count check_overflow n m (op: ?scale:scale -> value -> value -> instr) =
+  let strategy = overflow_strategy check_overflow count n in
+  match strategy with
+  | Check ->
+    let add_label = fresh_label () in
+    [
+      mov (Reg R12) (Reg R15);
+      sub ~scale:Qword (imm n) (Reg R15);
+      jcc GREATER_EQUAL add_label;
+      add ~scale:Qword (imm 30000) (Reg R15);
+      label add_label;
+      mov ~scale:Byte (Mem pointer_addr) (Reg R13B);
+      mov ~scale:Byte (Imm 0) (Mem pointer_addr);
+      optional_multiply R13B m;
+      op ~scale:Byte (Reg R13B) (Mem (make_memory_address ~base:R14 ~index:R15 ()));
+    ]
+  | WrapAround ->
+    [
+      mov ~scale:Byte (Mem pointer_addr) (Reg R13B);
+      mov ~scale:Byte (imm 0) (Mem pointer_addr);
+      lea R15 @@ make_memory_address ~base:R12 ~displacement:(30000 - n) ();
+      optional_multiply R13B m;
+      op ~scale:Byte (Reg R13B) (Mem (make_memory_address ~base:R14 ~index:R15 ()));
+    ]
+  | Nothing ->
+    [
+      mov ~scale:Byte (Mem pointer_addr) (Reg R13B);
+      mov ~scale:Byte (imm 0) (Mem pointer_addr);
+      optional_multiply R13B m;
+      op ~scale:Byte (Reg R13B) (Mem (make_memory_address ~base:R14 ~index:R12 ~displacement:(-n) ()));
+    ]
+(**
+    apply [op] between the current cell and another left cell. This operation is destructive, the base cell is set to 0.
+*)
+
+let compile_op_cell_to_right count check_overflow n m (op: ?scale:scale -> value -> value -> instr) =
+  let strategy = overflow_strategy check_overflow count n in
+  match strategy with
+  | Check ->
+    let add_label = fresh_label () in
+    [
+      mov (Reg R12) (Reg R15);
+      add ~scale:Qword (imm n) (Reg R15);
+      cmp ~scale:Qword (imm 30000) (Reg R15);
+      jcc LESS add_label;
+      sub ~scale:Qword (imm 30000) (Reg R15);
+      label add_label;
+      mov ~scale:Byte (Mem pointer_addr) (Reg R13B);
+      mov ~scale:Byte (Imm 0) (Mem pointer_addr);
+      optional_multiply R13B m;
+      op ~scale:Byte (Reg R13B) (Mem (make_memory_address ~base:R14 ~index:R15 ()));
+    ]
+  | WrapAround ->
+    [
+      mov ~scale:Byte (Mem pointer_addr) (Reg R13B);
+      mov ~scale:Byte (imm 0) (Mem pointer_addr);
+      lea R15 @@ make_memory_address ~base:R12 ~displacement:(30000 - n) ();
+      optional_multiply R13B m;
+      op ~scale:Byte (Reg R13B) (Mem (make_memory_address ~base:R14 ~index:R15 ()));
+    ]
+  | Nothing ->
+    [
+      mov ~scale:Byte (Mem pointer_addr) (Reg R13B);
+      mov ~scale:Byte (imm 0) (Mem pointer_addr);
+      optional_multiply R13B m;
+      op ~scale:Byte (Reg R13B) (Mem (make_memory_address ~base:R14 ~index:R12 ~displacement:n ()));
+    ]
+(**
+    apply [op] between the current cell and another right cell. This operation is destructive, the base cell is set to 0.
+*)
+
+let compile_copy_mult_cell_to_left count check_overflow multipliers =
+  let rec aux acc = function
+    | [] -> acc
+    | (n, m) :: rest ->
+      let op = if n > 0 then add else sub in
+      aux (compile_op_cell_to_left count check_overflow n m op @ acc) rest
+  in
+  aux [] multipliers
+
+let compile_copy_mult_cell_to_right count check_overflow multipliers =
+  let rec aux acc = function
+    | [] -> acc
+    | (n, m) :: rest ->
+      let op = if n > 0 then add else sub in
+      aux (compile_op_cell_to_right count check_overflow n m op @ acc) rest
+  in
+  aux [] multipliers
+
 let compile_output prev_io =
   (match prev_io with
    | Ast.NoIO -> [
@@ -139,6 +237,10 @@ let compile (prog: Ast.ast) =
       input_instr, (count, check_overflow, new_prev_io)
     | Ast.ZeroCell ->
       [ mov ~scale:Byte (imm 0) (Mem pointer_addr) ], (count, check_overflow, prev_io)
+    | Ast.AddMultCellToLeft multipliers ->
+      compile_copy_mult_cell_to_left count check_overflow multipliers, (count, check_overflow, prev_io)
+    | Ast.AddMultCellToRight multipliers ->
+      compile_copy_mult_cell_to_right count check_overflow multipliers, (count, check_overflow, prev_io)
     | Ast.Program (_,instrs) ->
       let (body, _, _, _) = List.fold_left (fun (body, count, check_overflow, prev_io) element ->
           let (new_body, (new_count, new_overflow, new_prev_io)) = aux (count, check_overflow, prev_io) element in
@@ -168,10 +270,12 @@ let compile (prog: Ast.ast) =
     push (Reg R12);
     push (Reg R13);
     push (Reg R14);
+    push (Reg R15);
     mov (Reg RDI) (Reg R14);
     mov (imm 0) (Reg R12);
   ] in
   let function_end = [
+    pop (Reg R15);
     pop (Reg R14);
     pop (Reg R13);
     pop (Reg R12);

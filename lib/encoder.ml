@@ -415,16 +415,16 @@ let sub scale src dst =
       | Qword ->
         encode_instr_prefix ~x64:true ~reg:rdst ~rm:reg_src ~opcode:[0x29] |>> encode_operands_reg_reg rdst rsrc
     )
-  | Mem mrsr as mem_src, Reg rdst -> (
+  | Mem mrsc as mem_src, Reg rdst -> (
       match scale with
       | Some Byte ->
-        encode_instr_prefix ~reg:rdst ~rm:mem_src~opcode:[0x28] |>> encode_operands_reg_mem ~reg:rdst mrsr
+        encode_instr_prefix ~reg:rdst ~rm:mem_src~opcode:[0x28] |>> encode_operands_reg_mem ~reg:rdst mrsc
       | Some Word ->
-        encode_instr_prefix ~prefix:0x66 ~reg:rdst ~rm:mem_src~opcode:[0x29] |>> encode_operands_reg_mem ~reg:rdst mrsr
+        encode_instr_prefix ~prefix:0x66 ~reg:rdst ~rm:mem_src~opcode:[0x29] |>> encode_operands_reg_mem ~reg:rdst mrsc
       | Some Dword ->
-        encode_instr_prefix ~reg:rdst ~rm:mem_src~opcode:[0x29] |>> encode_operands_reg_mem ~reg:rdst mrsr
+        encode_instr_prefix ~reg:rdst ~rm:mem_src~opcode:[0x29] |>> encode_operands_reg_mem ~reg:rdst mrsc
       | Some Qword ->
-        encode_instr_prefix ~x64:true ~reg:rdst ~rm:mem_src~opcode:[0x29] |>> encode_operands_reg_mem ~reg:rdst mrsr
+        encode_instr_prefix ~x64:true ~reg:rdst ~rm:mem_src~opcode:[0x29] |>> encode_operands_reg_mem ~reg:rdst mrsc
       | None ->
         assert false
     )
@@ -440,6 +440,50 @@ let sub scale src dst =
         encode_instr_prefix ~x64:true ~reg:rsrc ~rm:mem_dst ~opcode:[0x2B] |>> encode_operands_reg_mem ~reg:rsrc mdst
       | None ->
         assert false
+    )
+  | _ -> assert false
+
+  
+let imul scale dst op1 op2 =
+  let open Asm in
+  match op1, op2 with
+  | Reg op1 as rop1, None ->
+    (match reg_scale dst with
+    | Word ->
+      encode_instr_prefix ~prefix:0x66 ~reg:dst ~rm:rop1 ~opcode:[0x0F; 0xAF] |>> encode_operands_reg_reg dst op1
+    | Dword ->
+      encode_instr_prefix ~reg:dst ~rm:rop1 ~opcode:[0x0F; 0xAF] |>> encode_operands_reg_reg dst op1
+    | Qword ->
+      encode_instr_prefix ~x64:true ~reg:dst ~rm:rop1 ~opcode:[0x0F; 0xAF] |>> encode_operands_reg_reg dst op1
+    | Byte -> assert false)
+  | Mem op1 as mop1, None ->
+    (match scale with
+    | Some Word ->
+      encode_instr_prefix ~prefix:0x66 ~reg:dst ~rm:mop1 ~opcode:[0x0F; 0xAF] |>> encode_operands_reg_mem ~reg:dst op1
+    | Some Dword ->
+      encode_instr_prefix ~reg:dst ~rm:mop1 ~opcode:[0x0F; 0xAF] |>> encode_operands_reg_mem ~reg:dst op1
+    | Some Qword ->
+      encode_instr_prefix ~x64:true ~reg:dst ~rm:mop1 ~opcode:[0x0F; 0xAF] |>> encode_operands_reg_mem ~reg:dst op1
+    | Some Byte 
+    | None-> assert false)
+  | Reg op1 as rop1, Some n ->
+    (match (reg_scale op1), (imm_scale n) with
+      | Word, Byte ->
+        encode_instr_prefix ~prefix:0x66 ~reg:dst ~rm:rop1 ~opcode:[0x6B] |>> encode_operands_reg_reg dst op1 |>> encode_immediate 1 n
+      | Word, Word
+      | Word, Dword ->
+        encode_instr_prefix ~prefix:0x66 ~reg:dst ~rm:rop1 ~opcode:[0x69] |>> encode_operands_reg_reg dst op1 |>> encode_immediate 2 n
+      | Dword, Byte ->
+        encode_instr_prefix ~reg:dst ~rm:rop1 ~opcode:[0x6B] |>> encode_operands_reg_reg dst op1 |>> encode_immediate 1 n
+      | Dword, Word
+      | Dword, Dword ->
+        encode_instr_prefix ~reg:dst ~rm:rop1 ~opcode:[0x69] |>> encode_operands_reg_reg dst op1 |>> encode_immediate 4 n
+      | Qword, Byte ->
+        encode_instr_prefix ~x64:true ~reg:dst ~rm:rop1 ~opcode:[0x6B] |>> encode_operands_reg_reg dst op1 |>> encode_immediate 1 n
+      | Qword, Word
+      | Qword, Dword ->
+        encode_instr_prefix ~x64:true ~reg:dst ~rm:rop1 ~opcode:[0x69] |>> encode_operands_reg_reg dst op1 |>> encode_immediate 4 n
+      | _ -> assert false
     )
   | _ -> assert false
 
@@ -725,8 +769,10 @@ let cmp scale src dst =
 let encode_asm (instr: Asm.instr list): executable_array =
   let buff = create_buffer () in
   let aux = function
+    | Asm.NoneInstr -> return
     | Asm.Add (scale, src, dst) -> add scale src dst
     | Asm.Sub (scale, src, dst) -> sub scale src dst
+    | Asm.IMul (scale, dst, op1, op2) -> imul scale dst op1 op2
     | Asm.Mov (scale, src, dst) -> mov scale src dst
     | Asm.Cmov (_, condition, src, dst) -> cmov src dst condition
     | Asm.Push value -> push value

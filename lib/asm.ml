@@ -54,10 +54,12 @@ type condition =
 
 
 type instr =
+  | NoneInstr (* No operation, won't generate any code *)
   | Mov of scale option * value * value
   | Cmov of scale option * condition * value * value
   | Add of scale option * value * value
   | Sub of scale option * value * value
+  | IMul of scale option * reg * value * int option
   | Cmp of scale option * value * value
   | Push of value
   | Pop of value
@@ -67,7 +69,7 @@ type instr =
   | Label of string
   | Jmp of string
   | Jcc of condition * string
-  | Annotation of (Format.formatter -> unit -> unit) 
+  | Annotation of (Format.formatter -> unit -> unit)
   | Syscall
 
 let is_memory_address = function
@@ -246,6 +248,27 @@ let sub ?scale src dst =
   | Imm _, Mem _ -> Sub (scale, src, dst)
   | _ -> failwith "Invalid SUB instruction"
 
+let imul ?scale dst mult =
+  check_operands_size ?scale dst mult;
+  match dst, mult with
+  | Reg r, Reg _ 
+  | Reg r, Mem _ -> IMul (scale, r, mult, None)
+  | _ -> failwith "Invalid IMUL instruction, if you want to use the three-operand form, use the iml3 function"
+
+let imul3 ?scale dst lop imm =
+  check_operands_size ?scale (Reg dst) lop;
+  match dst, lop, imm with
+  | r, Reg _, Imm n
+  | r, Mem _, Imm n ->
+    if Sys.int_size <= 32 || 
+       (n >= -0x80000000 && n <= 0x7fffffff) then
+      IMul (scale, r, lop, Some n)
+    else
+      failwith "Immediate value out of range: must be within -0x80000000 to 0x7FFFFFFF (ie 32-bit signed integer range)"
+  | _ -> failwith "Invalid IMUL instruction, if you want to use the two-operand form, use the imul function"
+    
+  
+
 let push value =
   match value with
   | Reg _ 
@@ -405,9 +428,15 @@ module ATTPrinter = struct
 
 
   let pp_instr fmt = function
+    | NoneInstr -> ()
     | Mov (scale, src, dst) -> Format.fprintf fmt "mov%s %a, %a" (scale_to_suffix scale) pp_value src pp_value dst
     | Add (scale, src, dst) -> Format.fprintf fmt "add%s %a, %a" (scale_to_suffix scale) pp_value src pp_value dst
     | Sub (scale, src, dst) -> Format.fprintf fmt "sub%s %a, %a" (scale_to_suffix scale) pp_value src pp_value dst
+    | IMul (scale, reg, src, dst) ->
+      Format.fprintf fmt "imul%s %a, %a%s" (scale_to_suffix scale) pp_reg reg pp_value src
+        (match dst with
+         | Some d -> Format.asprintf ", $%d" d
+         | None -> "")
     | Push value -> Format.fprintf fmt "push %a" pp_value value
     | Pop value -> Format.fprintf fmt "pop %a" pp_value value
     | Call value -> Format.fprintf fmt "call %s" value
@@ -539,11 +568,17 @@ module IntelPrinter = struct
 
 
   let pp_instr fmt = function
+    | NoneInstr -> ()
     | Mov (scale, src, dst) -> (
         Format.fprintf fmt "mov %a, %a" (pp_value scale) dst (pp_value scale) src
       )
     | Add (scale, src, dst) -> Format.fprintf fmt "add %a, %a" (pp_value scale) dst (pp_value scale) src
     | Sub (scale, src, dst) -> Format.fprintf fmt "sub %a, %a" (pp_value scale) dst (pp_value scale) src
+    | IMul (scale, reg, src, dst) ->
+      Format.fprintf fmt "imul %a, %a%s" pp_reg reg (pp_value scale) src
+        (match dst with
+         | Some d -> Format.asprintf ", %d" d
+         | None -> "")
     | Push value -> Format.fprintf fmt "push %a" (pp_value None) value
     | Pop value -> Format.fprintf fmt "pop %a" (pp_value None) value
     | Call value -> Format.fprintf fmt "call %s" value

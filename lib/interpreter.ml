@@ -40,6 +40,20 @@ let interpret bf =
           ptr
       in
       loop pointer
+    | Ast.AddMultCellToLeft lst ->
+      List.iter (fun (dst, multiplier) ->
+        memory.((pointer + dst) mod Array.length memory) <-
+          (memory.((pointer + dst) mod Array.length memory) +
+           multiplier * memory.(pointer)) mod 256;
+        memory.(pointer) <- 0) lst;
+      pointer
+    | Ast.AddMultCellToRight lst ->
+      List.iter (fun (dst, multiplier) ->
+        memory.((pointer + dst) mod Array.length memory) <-
+          (memory.((pointer + dst) mod Array.length memory) +
+           multiplier * memory.(pointer)) mod 256;
+        memory.(pointer) <- 0) lst;
+      pointer
     | Ast.Program (_, stmts) ->
       List.fold_left exec pointer stmts
   in
