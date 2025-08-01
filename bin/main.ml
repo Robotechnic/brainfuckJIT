@@ -75,7 +75,7 @@ let () =
         let compiled = Encoder.encode_asm compiled in
         let termio = Unix.tcgetattr Unix.stdin in
         Unix.tcsetattr Unix.stdin Unix.TCSADRAIN { termio with Unix.c_icanon = false };
-        ExecutableArray.execute compiled ();
+        ExecutableArray.execute compiled () |> ignore;
         Unix.tcsetattr Unix.stdin Unix.TCSADRAIN termio)
     else
       Interpreter.interpret parsed

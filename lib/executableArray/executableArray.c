@@ -12,6 +12,7 @@ struct executableArray {
 	size_t size;
 	size_t capacity; // The size of the allocated memory in pages
 	bool is_executable; // Flag to indicate if the memory is executable
+	unsigned char memory[30000]; // Buffer for the executable memory
 };
 
 struct executableArray *init_executable_array() {
@@ -95,6 +96,10 @@ void clear_executable_array(struct executableArray *executable_array) {
 	}
 	memset(executable_array->array, 0, executable_array->size);
 	executable_array->size = 0;
+}
+
+void *get_function_memory_buffer(struct executableArray *executable_array) {
+	return executable_array->memory;
 }
 
 void *get_function_pointer(struct executableArray *executable_array) {

@@ -42,7 +42,7 @@ val set_executable : executable_array -> bool
 	and [false] if it was already executable.
 *)
 
-val execute : executable_array -> unit -> unit
+val execute : executable_array -> unit -> (char, Bigarray.int8_unsigned_elt, Bigarray.c_layout) Bigarray.Genarray.t
 (** 
 	Execute the function stored in the executable array.
 	If the array is not executable, it also set the executable status to [true].

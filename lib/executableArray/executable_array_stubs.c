@@ -4,6 +4,7 @@
 #include <caml/fail.h>
 #include <caml/alloc.h>
 #include <caml/callback.h>
+#include <caml/bigarray.h>
 #include <errno.h>
 #include <string.h>
 #include "executableArray.h"
@@ -151,9 +152,13 @@ CAMLprim value caml_executable_array_run_function(value v) {
 	if (function_ptr == NULL) {
 		caml_raise_sys_error(caml_copy_string(strerror(errno)));
 	}
-	unsigned char buffer[30000] = {0};
-	function_ptr(buffer);
+	void *data = get_function_memory_buffer(arr);
+	memset(data, 0, 30000); // Clear the memory buffer
+	// Initialize bigarray as a buffer for the function
+	CAMLlocal1(buffer);
+	long dims[] = {30000};
+	buffer = caml_ba_alloc(CAML_BA_UINT8 | CAML_BA_C_LAYOUT, 1, data, dims);
+	function_ptr(data);
 
-
-	CAMLreturn(Val_unit);
+	CAMLreturn(buffer);
 }
