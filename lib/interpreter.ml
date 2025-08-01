@@ -14,12 +14,12 @@ let interpret bf =
       memory.(pointer) <- (memory.(pointer) + n) mod 256;
       pointer
     | Ast.Sub n ->
-      memory.(pointer) <- (memory.(pointer) - n + 256) mod 256;
+      memory.(pointer) <- abs @@ (memory.(pointer) - n) mod 256;
       pointer
     | Ast.Right n ->
       (pointer + n) mod Array.length memory
     | Ast.Left n ->
-      (pointer - n + Array.length memory) mod Array.length memory
+      abs @@ (pointer - n) mod Array.length memory
     | Ast.Output ->
       print_char (Char.chr memory.(pointer));
       pointer
@@ -41,18 +41,20 @@ let interpret bf =
       in
       loop pointer
     | Ast.AddMultCellToLeft lst ->
+      let curr_val = memory.(pointer) in
       List.iter (fun (dst, multiplier) ->
-        memory.((pointer + dst) mod Array.length memory) <-
-          (memory.((pointer + dst) mod Array.length memory) +
-           multiplier * memory.(pointer)) mod 256;
-        memory.(pointer) <- 0) lst;
+        let idx = abs @@ (pointer - dst) mod Array.length memory in
+        memory.(idx) <- abs (memory.(idx) + multiplier * curr_val)
+      ) lst;
+      memory.(pointer) <- 0;
       pointer
     | Ast.AddMultCellToRight lst ->
+      let curr_val = memory.(pointer) in
       List.iter (fun (dst, multiplier) ->
-        memory.((pointer + dst) mod Array.length memory) <-
-          (memory.((pointer + dst) mod Array.length memory) +
-           multiplier * memory.(pointer)) mod 256;
-        memory.(pointer) <- 0) lst;
+        let idx = (pointer + dst) mod Array.length memory in
+        memory.(idx) <- abs (memory.(idx) + multiplier * curr_val);
+      ) lst;
+      memory.(pointer) <- 0;
       pointer
     | Ast.Program (_, stmts) ->
       List.fold_left exec pointer stmts

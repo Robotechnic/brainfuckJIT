@@ -61,10 +61,10 @@ let rec pp fmt ast =
   | Output -> Format.fprintf fmt "Output"
   | ZeroCell -> Format.fprintf fmt "ZeroCell"
   | AddMultCellToLeft lst ->
-    Format.fprintf fmt "AddMultCellToLeft %a"
-      (Format.pp_print_list ~pp_sep:Format.pp_print_cut
-         (fun fmt (src, dst) -> Format.fprintf fmt "%d × %d" src dst)) lst
+    Format.fprintf fmt "AddMultCellToLeft @[<hov 1>%a@]"
+      (Format.pp_print_list ~pp_sep:Format.pp_print_space
+         (fun fmt (src, dst) -> Format.fprintf fmt "(-%d × %d)" src dst)) lst
   | AddMultCellToRight lst ->
-    Format.fprintf fmt "AddMultCellToRight %a"
-      (Format.pp_print_list ~pp_sep:Format.pp_print_cut
-         (fun fmt (src, dst) -> Format.fprintf fmt "%d × %d" src dst)) lst
+    Format.fprintf fmt "AddMultCellToRight @[<hov 1>%a@]"
+      (Format.pp_print_list ~pp_sep:Format.pp_print_space
+         (fun fmt (src, dst) -> Format.fprintf fmt "(%d × %d)" src dst)) lst

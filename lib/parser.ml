@@ -138,16 +138,16 @@ let parse (code: string): Ast.ast =
       | '[' ->
         let (next_range, loop_range) = extract_loop_range next_range in
         let (loop_ast, loop_balance, loop_max_amplitude, loop_io) = aux loop_range ([], Ast.Unknown 0, 0, NoIO) in
-        let new_balance = match balance, loop_balance with
-          | Ast.Unknown n1, Ast.Unknown n2 -> Ast.Unknown (n1 + n2)
-          | Ast.Balanced, _ -> loop_balance
-          | _, Ast.Balanced -> balance
-          | _ -> Ast.Unbalanced in
         let loop_balance = match loop_balance with
           | Ast.Unknown n when n = 0 -> Ast.Balanced
           | Ast.Unbalanced
           | Ast.Unknown _ -> Ast.Unbalanced
           | _ -> loop_balance in
+        let new_balance = match balance, loop_balance with
+          | Ast.Unknown n1, Ast.Unknown n2 -> Ast.Unknown (n1 + n2)
+          | Ast.Balanced, _ -> loop_balance
+          | _, Ast.Balanced -> balance
+          | _ -> Ast.Unbalanced in
         let max_amplitude = if abs @@ loop_max_amplitude >= abs max_amplitude then loop_max_amplitude else max_amplitude in
         aux next_range (Ast.Loop (loop_balance, loop_max_amplitude, loop_io, loop_ast) :: prog, new_balance, max_amplitude, NoIO)
       | ']' ->

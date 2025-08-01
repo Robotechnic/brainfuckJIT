@@ -106,24 +106,23 @@ let compile_op_cell_to_left count check_overflow n m (op: ?scale:scale -> value 
       jcc GREATER_EQUAL add_label;
       add ~scale:Qword (imm 30000) (Reg R15);
       label add_label;
+
       mov ~scale:Byte (Mem pointer_addr) (Reg R13B);
-      mov ~scale:Byte (Imm 0) (Mem pointer_addr);
-      optional_multiply R13B m;
+      optional_multiply R13 m;
       op ~scale:Byte (Reg R13B) (Mem (make_memory_address ~base:R14 ~index:R15 ()));
     ]
   | WrapAround ->
     [
-      mov ~scale:Byte (Mem pointer_addr) (Reg R13B);
-      mov ~scale:Byte (imm 0) (Mem pointer_addr);
       lea R15 @@ make_memory_address ~base:R12 ~displacement:(30000 - n) ();
-      optional_multiply R13B m;
+      
+      mov ~scale:Byte (Mem pointer_addr) (Reg R13B);
+      optional_multiply R13 m;
       op ~scale:Byte (Reg R13B) (Mem (make_memory_address ~base:R14 ~index:R15 ()));
     ]
   | Nothing ->
     [
       mov ~scale:Byte (Mem pointer_addr) (Reg R13B);
-      mov ~scale:Byte (imm 0) (Mem pointer_addr);
-      optional_multiply R13B m;
+      optional_multiply R13 m;
       op ~scale:Byte (Reg R13B) (Mem (make_memory_address ~base:R14 ~index:R12 ~displacement:(-n) ()));
     ]
 (**
@@ -142,24 +141,23 @@ let compile_op_cell_to_right count check_overflow n m (op: ?scale:scale -> value
       jcc LESS add_label;
       sub ~scale:Qword (imm 30000) (Reg R15);
       label add_label;
+
       mov ~scale:Byte (Mem pointer_addr) (Reg R13B);
-      mov ~scale:Byte (Imm 0) (Mem pointer_addr);
-      optional_multiply R13B m;
+      optional_multiply R13 m;
       op ~scale:Byte (Reg R13B) (Mem (make_memory_address ~base:R14 ~index:R15 ()));
     ]
   | WrapAround ->
     [
-      mov ~scale:Byte (Mem pointer_addr) (Reg R13B);
-      mov ~scale:Byte (imm 0) (Mem pointer_addr);
       lea R15 @@ make_memory_address ~base:R12 ~displacement:(30000 - n) ();
-      optional_multiply R13B m;
+      
+      mov ~scale:Byte (Mem pointer_addr) (Reg R13B);
+      optional_multiply R13 m;
       op ~scale:Byte (Reg R13B) (Mem (make_memory_address ~base:R14 ~index:R15 ()));
     ]
   | Nothing ->
     [
       mov ~scale:Byte (Mem pointer_addr) (Reg R13B);
-      mov ~scale:Byte (imm 0) (Mem pointer_addr);
-      optional_multiply R13B m;
+      optional_multiply R13 m;
       op ~scale:Byte (Reg R13B) (Mem (make_memory_address ~base:R14 ~index:R12 ~displacement:n ()));
     ]
 (**
@@ -170,19 +168,19 @@ let compile_copy_mult_cell_to_left count check_overflow multipliers =
   let rec aux acc = function
     | [] -> acc
     | (n, m) :: rest ->
-      let op = if n > 0 then add else sub in
-      aux (compile_op_cell_to_left count check_overflow n m op @ acc) rest
+      let op = if m > 0 then add else sub in
+      aux (compile_op_cell_to_left count check_overflow n (abs m) op @ acc) rest
   in
-  aux [] multipliers
+    aux [] multipliers @ [mov ~scale:Byte (imm 0) (Mem pointer_addr)]
 
 let compile_copy_mult_cell_to_right count check_overflow multipliers =
   let rec aux acc = function
     | [] -> acc
     | (n, m) :: rest ->
-      let op = if n > 0 then add else sub in
-      aux (compile_op_cell_to_right count check_overflow n m op @ acc) rest
+      let op = if m > 0 then add else sub in
+      aux (compile_op_cell_to_right count check_overflow n (abs m) op @ acc) rest
   in
-  aux [] multipliers
+    aux [] multipliers @ [mov ~scale:Byte (imm 0) (Mem pointer_addr)]
 
 let compile_output prev_io =
   (match prev_io with
