@@ -19,7 +19,13 @@
  (name brainfuckCompiler)
  (synopsis "A short synopsis")
  (description "A longer description")
- (depends ocaml dune)
+ (depends 
+  ocaml 
+  dune
+  (qcheck-core (>= 0.26))
+  (qcheck-alcotest (>= 0.26))
+  (alcotest (>= 1.7.0))
+  )
  (tags
   (topics "to describe" your project)))
 

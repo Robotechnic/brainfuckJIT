@@ -39,3 +39,7 @@ _opam/
 a.out
 asm_output.c
 test.c
+out.txt
+.gitignore
+bin/main.ml
+out1.txt

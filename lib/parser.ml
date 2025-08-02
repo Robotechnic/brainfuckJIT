@@ -163,3 +163,15 @@ let parse_file (filename: string): Ast.ast =
   let code = really_input_string ic (in_channel_length ic) in
   close_in ic;
   parse code
+
+let parse_stream (stream: in_channel): Ast.ast =
+  let buffer = Buffer.create 1024 in
+  let rec read () =
+    try
+      Buffer.add_channel buffer stream 10;
+      read ()
+    with End_of_file ->
+      Buffer.contents buffer
+  in
+  let code = read () in
+  parse code

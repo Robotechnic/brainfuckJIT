@@ -3,7 +3,7 @@ module LabelMap = Map.Make(String)
 
 
 type instruction_buffer = {
-  buffer: executable_array;
+  buffer: ExecutableArray.t;
   waiting_labels: (int * string) list; (* they are inserted in program order so it will work*)  
   labels: int LabelMap.t; (* Program labels *)
 }
@@ -29,7 +29,7 @@ let get_nth_byte (neg: bool) (n: int) (value: int) =
   else
     Char.chr byte
 
-let get_buffer (buff: instruction_buffer) : executable_array =
+let get_buffer (buff: instruction_buffer) : ExecutableArray.t =
   let rec solve_labels = function
   | [] -> buff.buffer
   | (index, label)::rest ->
@@ -766,7 +766,7 @@ let cmp scale src dst =
         assert false)
   | _ -> assert false
 
-let encode_asm (instr: Asm.instr list): executable_array =
+let encode_asm (instr: Asm.instr list): ExecutableArray.t =
   let buff = create_buffer () in
   let aux = function
     | Asm.NoneInstr -> return

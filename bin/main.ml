@@ -9,6 +9,7 @@ type options = {
   mutable output_c_file: string option;
   mutable hex_output: bool;
   mutable optimise: bool;
+  mutable print_memory: bool;
 }
 
 let parse_args () =
@@ -20,7 +21,8 @@ let parse_args () =
     use_jit = false; 
     optimise = false; 
     output_c_file = None; 
-    hex_output = false 
+    hex_output = false;
+    print_memory = false;
   } in
   let speclist = [
     ("-a", Arg.Bool (fun v -> options.ast_output <- v), "Print compiler output instead of interpreting it");
@@ -30,6 +32,7 @@ let parse_args () =
     ("-hex", Arg.Bool (fun v -> options.hex_output <- v), "Output compiled code in hex format");
     ("-c", Arg.String (fun f -> options.output_c_file <- Some f), "Output compiled code to a C file");
     ("-O", Arg.Bool (fun v -> options.optimise <- v), "Enable optimisations");
+    ("-print-memory", Arg.Bool (fun v -> options.print_memory <- v), "Print memory after execution");
   ] in
   Arg.parse
     speclist
@@ -48,34 +51,45 @@ let parse_args () =
 
 let () =
   let options = parse_args () in
-  match options.input_file with
-  | None -> prerr_endline "No input file specified."; exit 1
-  | Some file -> 
-    let open BrainfuckCompiler in
-    let parsed = Parser.parse_file file in
-    let parsed = if options.optimise then
-        Optimisation.optimise parsed
-      else
-        parsed
-    in
-    if options.ast_output then
-      Format.printf "AST:@.%a@." Ast.pp parsed
-    else if options.use_jit || options.att_output || options.intel_output || options.output_c_file <> None || options.hex_output then (
-      let compiled = Compiler.compile parsed in
-      if options.att_output then
-        Format.printf "Compiled Instructions (AT & T syntax):@.%a@." Asm.ATTPrinter.pp_program compiled
-      else if options.intel_output then
-        Format.printf "Compiled Instructions (Intel syntax):@.%a@." Asm.IntelPrinter.pp_program compiled
-      else if options.output_c_file <> None then
-        Compiler.output_c_file (Option.get options.output_c_file) compiled
-      else if options.hex_output then
-        let compiled = Encoder.encode_asm compiled in
-        Format.printf "Hex Output:@.%a@." Encoder.pp_buffer compiled
-      else if options.use_jit then
-        let compiled = Encoder.encode_asm compiled in
-        let termio = Unix.tcgetattr Unix.stdin in
-        Unix.tcsetattr Unix.stdin Unix.TCSADRAIN { termio with Unix.c_icanon = false };
-        ExecutableArray.execute compiled () |> ignore;
-        Unix.tcsetattr Unix.stdin Unix.TCSADRAIN termio)
+  let open BrainfuckCompiler in
+  let ast = match options.input_file with
+    | None ->
+      Parser.parse_stream stdin
+    | Some file ->
+      Parser.parse_file file in
+  let ast = if options.optimise then
+      Optimisation.optimise ast
     else
-      Interpreter.interpret parsed
+      ast
+  in
+  if options.ast_output then
+    Format.printf "AST:@.%a@." Ast.pp ast
+  else if options.use_jit || options.att_output || options.intel_output || options.output_c_file <> None || options.hex_output then (
+    let compiled = Compiler.compile ast in
+    if options.att_output then
+      Format.printf "Compiled Instructions (AT & T syntax):@.%a@." Asm.ATTPrinter.pp_program compiled
+    else if options.intel_output then
+      Format.printf "Compiled Instructions (Intel syntax):@.%a@." Asm.IntelPrinter.pp_program compiled
+    else if options.output_c_file <> None then
+      Compiler.output_c_file (Option.get options.output_c_file) compiled
+    else if options.hex_output then
+      let compiled = Encoder.encode_asm compiled in
+      Format.printf "Hex Output:@.%a@." Encoder.pp_buffer compiled
+    else if options.use_jit then
+      let compiled = Encoder.encode_asm compiled in
+      let termio = Unix.tcgetattr Unix.stdin in
+      Unix.tcsetattr Unix.stdin Unix.TCSADRAIN { termio with Unix.c_icanon = false };
+      let memory = ExecutableArray.execute compiled () in
+      Unix.tcsetattr Unix.stdin Unix.TCSADRAIN termio;
+      if options.print_memory then
+        Format.printf "Memory after execution:@.%a@." (Utils.pp_print_bigarray Encoder.pp_hex_char)  memory
+      else
+        Format.printf "@.Execution completed successfully.@.")
+  else
+    let memory = Array.make 30000 0 in
+    Interpreter.interpret ~memory ast;
+    let memory = Array.map Char.chr memory in
+    if options.print_memory then
+      Format.printf "Memory after execution:@.%a@." (Format.pp_print_array ~pp_sep:Format.pp_print_space Encoder.pp_hex_char) memory
+    else
+      Format.printf "@.Execution completed successfully.@."

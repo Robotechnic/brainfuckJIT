@@ -7,14 +7,13 @@ let get1char () =
   Unix.tcsetattr Unix.stdin Unix.TCSADRAIN termio;
   res
 
-let interpret bf =
-  let memory = Array.make 30000 0 in
+let interpret ~memory bf=
   let rec exec pointer = function
     | Ast.Add n ->
       memory.(pointer) <- (memory.(pointer) + n) mod 256;
       pointer
     | Ast.Sub n ->
-      memory.(pointer) <- abs @@ (memory.(pointer) - n) mod 256;
+      memory.(pointer) <- abs ((memory.(pointer) - n) mod 256);
       pointer
     | Ast.Right n ->
       (pointer + n) mod Array.length memory
