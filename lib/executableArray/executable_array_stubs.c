@@ -154,11 +154,10 @@ CAMLprim value caml_executable_array_run_function(value v) {
 	}
 	void *data = get_function_memory_buffer(arr);
 	memset(data, 0, 30000); // Clear the memory buffer
-	// Initialize bigarray as a buffer for the function
+	function_ptr(data);
+
 	CAMLlocal1(buffer);
 	long dims[] = {30000};
 	buffer = caml_ba_alloc(CAML_BA_UINT8 | CAML_BA_C_LAYOUT, 1, data, dims);
-	function_ptr(data);
-
 	CAMLreturn(buffer);
 }

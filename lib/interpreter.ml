@@ -7,18 +7,22 @@ let get1char () =
   Unix.tcsetattr Unix.stdin Unix.TCSADRAIN termio;
   res
 
+let signmod a b =
+  let res = a mod b in
+  if res < 0 then res + b else res
+
 let interpret ~memory bf=
   let rec exec pointer = function
     | Ast.Add n ->
       memory.(pointer) <- (memory.(pointer) + n) mod 256;
       pointer
     | Ast.Sub n ->
-      memory.(pointer) <- abs ((memory.(pointer) - n) mod 256);
+      memory.(pointer) <- (signmod (memory.(pointer) - n) 256) mod 256;
       pointer
     | Ast.Right n ->
       (pointer + n) mod Array.length memory
     | Ast.Left n ->
-      abs @@ (pointer - n) mod Array.length memory
+      signmod (pointer - n) (Array.length memory)
     | Ast.Output ->
       print_char (Char.chr memory.(pointer));
       pointer
@@ -42,7 +46,7 @@ let interpret ~memory bf=
     | Ast.AddMultCellToLeft lst ->
       let curr_val = memory.(pointer) in
       List.iter (fun (dst, multiplier) ->
-        let idx = abs @@ (pointer - dst) mod Array.length memory in
+        let idx = signmod (pointer - dst) (Array.length memory) in
         memory.(idx) <- abs (memory.(idx) + multiplier * curr_val)
       ) lst;
       memory.(pointer) <- 0;
