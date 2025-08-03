@@ -1,11 +1,16 @@
 open Asm
 
 (*
+Args:
+- RDI: Buffer address for input/output
+- ESI: Pointer to the printer function (int -> int)
+
 Registers used:
 - RAX: Syscall id
 - RDI: File descriptor (0 for stdin, 1 for stdout)
 - RSI: Pointer to the memory address for input/output
 - RDX: Number of bytes to read/write
+- EBX: Pointer to the printer function
 
 - R12: Index to the current cell (memory address)
 - R13: Temporary register for calculations
@@ -182,21 +187,10 @@ let compile_copy_mult_cell_to_right count check_overflow multipliers =
   in
     aux [] multipliers @ [mov ~scale:Byte (imm 0) (Mem pointer_addr)]
 
-let compile_output prev_io =
-  (match prev_io with
-   | Ast.NoIO -> [
-       mov (imm 1) (Reg RAX); (* syscall number for sys_write *)
-       mov (imm 1) (Reg RDI); (* file descriptor 1 (stdout) *)
-       mov (imm 1) (Reg RDX); (* number of bytes to write *)
-     ]
-   | Ast.IoInput 
-   | Ast.MixedIO -> [
-       mov (imm 1) (Reg RAX); (* syscall number for sys_write *)
-       mov (imm 1) (Reg RDI); (* file descriptor 1 (stdout) *)
-     ]
-   | Ast.IoOutput -> []) @ [
-    lea RSI pointer_addr;
-    syscall ()
+let compile_output _ =
+  [
+    mov ~scale:Dword (Mem pointer_addr) (Reg EDI); (* move the current cell value to RDI for output *)
+    call_reg RBX
   ], Ast.IoOutput
 
 let compile_input prev_io =
@@ -269,10 +263,13 @@ let compile (prog: Ast.ast) =
     push (Reg R13);
     push (Reg R14);
     push (Reg R15);
+    push (Reg RBX);
     mov (Reg RDI) (Reg R14);
+    mov (Reg RSI) (Reg RBX);
     mov (imm 0) (Reg R12);
   ] in
   let function_end = [
+    pop (Reg RBX);
     pop (Reg R15);
     pop (Reg R14);
     pop (Reg R13);
@@ -287,7 +284,9 @@ let output_c_file filename program =
   let oc = open_out filename in
   let fmt = Format.formatter_of_out_channel oc in
   Format.fprintf fmt "#include <termios.h>@.";
-  Format.fprintf fmt "extern void bf(unsigned char *memory);@.";
+  Format.fprintf fmt "#include <stdio.h>@.";
+  Format.fprintf fmt "typedef int (*printer)(int);@.";
+  Format.fprintf fmt "extern void bf(unsigned char *memory, printer p);@.";
   Format.fprintf fmt "asm(R\"(";
   Format.fprintf fmt "%a" ATTPrinter.pp_program (label "bf" :: program);
   Format.fprintf fmt ")\");@.";
@@ -300,7 +299,7 @@ let output_c_file filename program =
   Format.fprintf fmt "struct termios term = hold;@,";
   Format.fprintf fmt "term.c_lflag &= ~ICANON;@,";
   Format.fprintf fmt "tcsetattr(0, TCSANOW, &term);@,";
-  Format.fprintf fmt "bf(data);@,";
+  Format.fprintf fmt "bf(data, putchar);@,";
   Format.fprintf fmt "tcsetattr(0, TCSANOW, &hold);@,";
   Format.fprintf fmt "return 0;@,";
   Format.fprintf fmt "}@]@."

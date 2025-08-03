@@ -1,17 +1,24 @@
-let get1char () =
-  let termio = Unix.tcgetattr Unix.stdin in
-  let () =
-    Unix.tcsetattr Unix.stdin Unix.TCSADRAIN
-      { termio with Unix.c_icanon = false } in
-  let res = input_char stdin in
-  Unix.tcsetattr Unix.stdin Unix.TCSADRAIN termio;
-  res
+let get1char ?(terminal_mode=true) () =
+  if terminal_mode then
+    let termio = Unix.tcgetattr Unix.stdin in
+    let () =
+      Unix.tcsetattr Unix.stdin Unix.TCSADRAIN
+        { termio with Unix.c_icanon = false } in
+    let res = input_char stdin in
+    Unix.tcsetattr Unix.stdin Unix.TCSADRAIN termio;
+    res
+  else
+    input_char stdin
+(**
+ Reads a single character from stdin. 
+ If [terminal_mode] is set to [true], it reads a character in non-canonical mode, allowing immediate input without waiting for a newline.
+*)
 
 let signmod a b =
   let res = a mod b in
   if res < 0 then res + b else res
 
-let interpret ~memory bf=
+let interpret ?(terminal_mode=true) ~memory bf=
   let rec exec pointer = function
     | Ast.Add n ->
       memory.(pointer) <- (memory.(pointer) + n) mod 256;
@@ -31,7 +38,7 @@ let interpret ~memory bf=
       pointer
     | Ast.Input ->
       flush stdout;
-      let c = get1char () in
+      let c = get1char ~terminal_mode () in
       memory.(pointer) <- Char.code c;
       pointer
     | Ast.Loop (_,_,_,stmts) ->

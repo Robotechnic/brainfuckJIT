@@ -12,3 +12,8 @@ let pp_print_bigarray ?(sep = Format.pp_print_space) elements_printer fmt array 
 
 let pp_hex_char fmt c =
   Format.fprintf fmt "0x%02X" (Char.code c)
+
+let pp_string_hex fmt s =
+  Format.fprintf fmt "\"";
+  String.iter (fun c -> Format.fprintf fmt "%a " pp_hex_char c) s;
+  Format.fprintf fmt "\""

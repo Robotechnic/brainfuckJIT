@@ -142,13 +142,16 @@ CAMLprim value caml_executable_array_set_executable(value v) {
 	CAMLreturn(Val_bool(true));
 }
 
+typedef int (*print_char_func)(int c);
+typedef void (*exec_function)(unsigned char *buffer, print_char_func print_char);
+
 CAMLprim value caml_executable_array_run_function(value v) {
 	CAMLparam1(v);
 	struct executableArray *arr = *(struct executableArray **)Data_custom_val(v);
 	if (arr == NULL) {
 		caml_invalid_argument("caml_executable_array_run_function: null executable array");
 	}
-	void (*function_ptr)(unsigned char *buffer) = get_function_pointer(arr);
+	exec_function function_ptr = get_function_pointer(arr);
 	if (function_ptr == NULL) {
 		caml_raise_sys_error(caml_copy_string(strerror(errno)));
 	}
@@ -157,7 +160,7 @@ CAMLprim value caml_executable_array_run_function(value v) {
 	long dims[] = {30000};
 	buffer = caml_ba_alloc(CAML_BA_UINT8 | CAML_BA_C_LAYOUT, 1, NULL, dims);
 	memset(Caml_ba_data_val(buffer), 0, 30000); // Clear the memory buffer
-	function_ptr(Caml_ba_data_val(buffer));
+	function_ptr(Caml_ba_data_val(buffer), putchar);
 
 	CAMLreturn(buffer);
 }

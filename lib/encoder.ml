@@ -111,14 +111,14 @@ let encode_immediate (size: int) (imm : int) =
 
 let encode_reg (r: Asm.reg) =
   match r with
-  | Asm.RAX | Asm.EAX | Asm.AX | Asm.AL | Asm.R8  | Asm.R8D  | Asm.R8W  | Asm.R8B  -> 0b000
-  | Asm.RCX | Asm.ECX | Asm.CX | Asm.CL | Asm.R9  | Asm.R9D  | Asm.R9W  | Asm.R9B  -> 0b001
-  | Asm.RDX | Asm.EDX | Asm.DX | Asm.DL | Asm.R10 | Asm.R10D | Asm.R10W | Asm.R10B -> 0b010
-  | Asm.RBX | Asm.EBX | Asm.BX | Asm.BL | Asm.R11 | Asm.R11D | Asm.R11W | Asm.R11B -> 0b011
-  | Asm.RSP | Asm.ESP | Asm.SP          | Asm.R12 | Asm.R12D | Asm.R12W | Asm.R12B -> 0b100
-  | Asm.RBP | Asm.EBP | Asm.BP          | Asm.R13 | Asm.R13D | Asm.R13W | Asm.R13B -> 0b101
-  | Asm.RSI | Asm.ESI | Asm.SI          | Asm.R14 | Asm.R14D | Asm.R14W | Asm.R14B -> 0b110
-  | Asm.RDI | Asm.EDI | Asm.DI          | Asm.R15 | Asm.R15D | Asm.R15W | Asm.R15B -> 0b111
+  | Asm.RAX | Asm.EAX | Asm.AX | Asm.AL  | Asm.R8  | Asm.R8D  | Asm.R8W  | Asm.R8B  -> 0b000
+  | Asm.RCX | Asm.ECX | Asm.CX | Asm.CL  | Asm.R9  | Asm.R9D  | Asm.R9W  | Asm.R9B  -> 0b001
+  | Asm.RDX | Asm.EDX | Asm.DX | Asm.DL  | Asm.R10 | Asm.R10D | Asm.R10W | Asm.R10B -> 0b010
+  | Asm.RBX | Asm.EBX | Asm.BX | Asm.BL  | Asm.R11 | Asm.R11D | Asm.R11W | Asm.R11B -> 0b011
+  | Asm.RSP | Asm.ESP | Asm.SP           | Asm.R12 | Asm.R12D | Asm.R12W | Asm.R12B -> 0b100
+  | Asm.RBP | Asm.EBP | Asm.BP           | Asm.R13 | Asm.R13D | Asm.R13W | Asm.R13B -> 0b101
+  | Asm.RSI | Asm.ESI | Asm.SI | Asm.SIL | Asm.R14 | Asm.R14D | Asm.R14W | Asm.R14B -> 0b110
+  | Asm.RDI | Asm.EDI | Asm.DI | Asm.DIL | Asm.R15 | Asm.R15D | Asm.R15W | Asm.R15B -> 0b111
 
 
 let encode_SIB_scale = function
@@ -621,6 +621,8 @@ let call name buff =
      invalid_arg "Label is too far away for a call instruction")
     buff
 
+let call_reg reg =
+    encode_instr_prefix ~x64:true ~opcode:[0xFF] ~rm:(Reg reg) |>> encode_operands_ext_reg 2 reg
 
 let jmp name buff =
   let buff, addr = get_relative_address buff name 5 in
@@ -781,6 +783,7 @@ let encode_asm (instr: Asm.instr list): ExecutableArray.t =
     | Asm.Syscall -> syscall
     | Asm.Label name -> label name
     | Asm.Call name -> call name
+    | Asm.CallReg reg -> call_reg reg
     | Asm.Jmp name -> jmp name
     | Asm.Jcc (condition, name) -> jcc condition name
     | Asm.Lea (reg, addr) -> lea reg addr

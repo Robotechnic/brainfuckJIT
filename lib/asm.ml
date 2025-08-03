@@ -3,7 +3,8 @@ type reg =
   | RAX | RBX | RCX | RDX | RSI | RDI | RSP | RBP
   | EAX | EBX | ECX | EDX | ESI | EDI | ESP | EBP
   | AX | BX | CX | DX | SI | DI | SP | BP
-  | AL | BL | CL | DL (* AH, BH, CH and DH are not supported here because they lead to edges cases I don't want to deal with *)
+  | AL | BL | CL | DL | SIL | DIL
+  (* AH, BH, CH and DH are not supported here because they lead to edges cases I don't want to deal with *)
   | R8 | R9 | R10 | R11 | R12 | R13 | R14 | R15
   | R8D | R9D | R10D | R11D | R12D | R13D | R14D | R15D
   | R8W | R9W | R10W | R11W | R12W | R13W | R14W | R15W
@@ -64,6 +65,7 @@ type instr =
   | Push of value
   | Pop of value
   | Call of string
+  | CallReg of reg
   | Ret
   | Lea of reg * memory_address
   | Label of string
@@ -91,7 +93,7 @@ let reg_size = function
   | R8D | R9D | R10D | R11D | R12D | R13D | R14D | R15D -> 4
   | AX  | BX  | CX  | DX  | SI  | DI  | SP  | BP
   | R8W | R9W | R10W | R11W | R12W | R13W | R14W | R15W -> 2
-  | AL  | BL  | CL  | DL
+  | AL  | BL  | CL  | DL  | SIL | DIL
   | R8B | R9B | R10B | R11B | R12B | R13B | R14B | R15B -> 1
 
 let imm_size (imm: int) =
@@ -119,7 +121,7 @@ let reg_scale = function
   | R8D | R9D | R10D | R11D | R12D | R13D | R14D | R15D -> Dword
   | AX  | BX  | CX  | DX  | SI  | DI  | SP  | BP
   | R8W | R9W | R10W | R11W | R12W | R13W | R14W | R15W -> Word
-  | AL  | BL  | CL  | DL
+  | AL  | BL  | CL  | DL  | SIL | DIL
   | R8B | R9B | R10B | R11B | R12B | R13B | R14B | R15B -> Byte
 
 let reg64bit = function
@@ -286,6 +288,11 @@ let pop value =
 
 let call value = Call value
 
+let call_reg reg =
+  if not (reg64bit reg) then
+    failwith "CALL register must be a 64-bit register";
+  CallReg (reg)
+
 let ret () = Ret
 
 let jmp value = Jmp value
@@ -358,6 +365,8 @@ module ATTPrinter = struct
     | BL  -> Format.fprintf fmt "%%bl"
     | CL  -> Format.fprintf fmt "%%cl"
     | DL  -> Format.fprintf fmt "%%dl"
+    | SIL -> Format.fprintf fmt "%%sil"
+    | DIL -> Format.fprintf fmt "%%dil"
     | R8  -> Format.fprintf fmt "%%r8"
     | R9  -> Format.fprintf fmt "%%r9"
     | R10 -> Format.fprintf fmt "%%r10"
@@ -440,6 +449,8 @@ module ATTPrinter = struct
     | Push value -> Format.fprintf fmt "push %a" pp_value value
     | Pop value -> Format.fprintf fmt "pop %a" pp_value value
     | Call value -> Format.fprintf fmt "call %s" value
+    | CallReg (reg) ->
+      Format.fprintf fmt "call *%s" (Format.asprintf "%a" pp_reg reg)
     | Ret -> Format.fprintf fmt "ret"
     | Jmp label -> Format.fprintf fmt "jmp %s" label
     | Label name -> Format.fprintf fmt "%s:" name
@@ -485,6 +496,8 @@ module IntelPrinter = struct
     | DX  -> Format.fprintf fmt "dx"
     | SI  -> Format.fprintf fmt "si"
     | DI  -> Format.fprintf fmt "di"
+    | SIL -> Format.fprintf fmt "sil"
+    | DIL -> Format.fprintf fmt "dil"
     | SP  -> Format.fprintf fmt "sp"
     | BP  -> Format.fprintf fmt "bp"
     | AL  -> Format.fprintf fmt "al"
@@ -582,6 +595,8 @@ module IntelPrinter = struct
     | Push value -> Format.fprintf fmt "push %a" (pp_value None) value
     | Pop value -> Format.fprintf fmt "pop %a" (pp_value None) value
     | Call value -> Format.fprintf fmt "call %s" value
+    | CallReg (reg) ->
+      Format.fprintf fmt "call %s" (Format.asprintf "%a" pp_reg reg)
     | Ret -> Format.fprintf fmt "ret"
     | Jmp label -> Format.fprintf fmt "jmp %s" label
     | Label name -> Format.fprintf fmt "%s:" name
