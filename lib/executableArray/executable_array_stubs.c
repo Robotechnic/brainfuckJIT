@@ -152,12 +152,12 @@ CAMLprim value caml_executable_array_run_function(value v) {
 	if (function_ptr == NULL) {
 		caml_raise_sys_error(caml_copy_string(strerror(errno)));
 	}
-	void *data = get_function_memory_buffer(arr);
-	memset(data, 0, 30000); // Clear the memory buffer
-	function_ptr(data);
 
 	CAMLlocal1(buffer);
 	long dims[] = {30000};
-	buffer = caml_ba_alloc(CAML_BA_UINT8 | CAML_BA_C_LAYOUT, 1, data, dims);
+	buffer = caml_ba_alloc(CAML_BA_UINT8 | CAML_BA_C_LAYOUT, 1, NULL, dims);
+	memset(Caml_ba_data_val(buffer), 0, 30000); // Clear the memory buffer
+	function_ptr(Caml_ba_data_val(buffer));
+
 	CAMLreturn(buffer);
 }
