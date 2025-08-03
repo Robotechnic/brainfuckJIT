@@ -9,3 +9,6 @@ let pp_print_bigarray ?(sep = Format.pp_print_space) elements_printer fmt array 
     end
   in
   aux 0
+
+let pp_hex_char fmt c =
+  Format.fprintf fmt "0x%02X" (Char.code c)

@@ -43,3 +43,4 @@ out.txt
 .gitignore
 bin/main.ml
 out1.txt
+out

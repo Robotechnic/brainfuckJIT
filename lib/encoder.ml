@@ -788,11 +788,8 @@ let encode_asm (instr: Asm.instr list): ExecutableArray.t =
     | Asm.Annotation _ -> return
   in
   get_buffer @@ List.fold_left (fun acc instr -> aux instr acc) buff instr 
-  
 
-let pp_hex_char fmt c =
-  Format.fprintf fmt "0x%02X" (Char.code c)
 
 let pp_buffer fmt chars =
   Format.fprintf fmt "@[<hov>%a@]"
-    (Format.pp_print_iter ExecutableArray.iter ~pp_sep:Format.pp_print_space pp_hex_char) chars
+    (Format.pp_print_iter ExecutableArray.iter ~pp_sep:Format.pp_print_space Utils.pp_hex_char) chars
