@@ -82,7 +82,7 @@ let () =
       let memory = ExecutableArray.execute compiled () in
       Unix.tcsetattr Unix.stdin Unix.TCSADRAIN termio;
       if options.print_memory then
-        Format.printf "Memory after execution:@.%a@." (Utils.pp_print_bigarray Encoder.pp_hex_char)  memory
+        Format.printf "Memory after execution:@.%a@." (Utils.pp_print_bigarray Utils.pp_hex_char)  memory
       else
         Format.printf "@.Execution completed successfully.@.")
   else
@@ -90,6 +90,6 @@ let () =
     Interpreter.interpret ~memory ast;
     let memory = Array.map Char.chr memory in
     if options.print_memory then
-      Format.printf "Memory after execution:@.%a@." (Format.pp_print_array ~pp_sep:Format.pp_print_space Encoder.pp_hex_char) memory
+      Format.printf "Memory after execution:@.%a@." (Format.pp_print_array ~pp_sep:Format.pp_print_space Utils.pp_hex_char) memory
     else
       Format.printf "@.Execution completed successfully.@."
