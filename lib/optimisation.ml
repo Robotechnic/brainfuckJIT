@@ -57,18 +57,18 @@ let optimise_balanceed_loops loop =
 let optimise ast =
   let rec aux acc = function
     | [] -> List.rev acc
-    | Loop (_, _, _, [Sub n]) :: rest when n = 1 -> 
+    | Loop (_, _, [Sub n]) :: rest when n = 1 -> 
       aux (ZeroCell::acc)  rest
-    | Loop (Balanced, max_amplitude, last_io, stmts) :: rest -> (
+    | Loop (Balanced, max_amplitude, stmts) :: rest -> (
       match optimise_balanceed_loops stmts with
       | None -> 
         let new_stmt = aux [] stmts in
-        aux (Loop (Balanced, max_amplitude, last_io, new_stmt) :: acc) rest
+        aux (Loop (Balanced, max_amplitude, new_stmt) :: acc) rest
       | Some new_stmt -> aux (new_stmt :: acc) rest
     )
-    | Loop (balance, max_amplitude, last_io, stmts) :: rest ->
+    | Loop (balance, max_amplitude, stmts) :: rest ->
       let new_stmts = aux [] stmts in
-      aux (Loop (balance, max_amplitude, last_io, new_stmts) :: acc) rest
+      aux (Loop (balance, max_amplitude, new_stmts) :: acc) rest
     | (Program _)::_ -> assert false
     | stmt::rest ->
       aux (stmt::acc) rest

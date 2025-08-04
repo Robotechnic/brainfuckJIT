@@ -39,7 +39,7 @@ let interpret ?(terminal_mode=true) ?(output_function=print_char) ~memory bf=
       let c = get1char ~terminal_mode () in
       memory.(pointer) <- Char.code c;
       pointer
-    | Ast.Loop (_,_,_,stmts) ->
+    | Ast.Loop (_,_,stmts) ->
       let rec loop ptr =
         if memory.(ptr) <> 0 then
           let new_ptr = List.fold_left exec ptr stmts in

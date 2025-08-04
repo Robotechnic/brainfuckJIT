@@ -79,7 +79,7 @@ let () =
       let compiled = Encoder.encode_asm compiled in
       let termio = Unix.tcgetattr Unix.stdin in
       Unix.tcsetattr Unix.stdin Unix.TCSADRAIN { termio with Unix.c_icanon = false };
-      let memory = ExecutableArray.execute compiled () in
+      let memory = ExecutableArray.execute ~flush_output:true compiled () in
       Unix.tcsetattr Unix.stdin Unix.TCSADRAIN termio;
       if options.print_memory then
         Format.printf "Memory after execution:@.%a@." (Utils.pp_print_bigarray Utils.pp_hex_char)  memory

@@ -63,6 +63,6 @@ let tests = [
   QCheck_alcotest.to_alcotest add_sub_test_compiled_interpreted;
   QCheck_alcotest.to_alcotest add_sub_test_compiled_optimized;
   QCheck_alcotest.to_alcotest no_loop_test_interpreted_optimized;
-  (* QCheck_alcotest.to_alcotest no_loop_test_compiled_interpreted;
-  QCheck_alcotest.to_alcotest no_loop_test_compiled_optimized; *)
+  QCheck_alcotest.to_alcotest no_loop_test_compiled_interpreted;
+  QCheck_alcotest.to_alcotest no_loop_test_compiled_optimized;
 ]

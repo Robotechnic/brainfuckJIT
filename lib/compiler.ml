@@ -186,32 +186,23 @@ let compile_copy_mult_cell_to_right count check_overflow multipliers =
   in
     aux [] multipliers @ [mov ~scale:Byte (imm 0) (Mem pointer_addr)]
 
-let compile_output _ =
+let compile_output () =
   [
     mov ~scale:Dword (Mem pointer_addr) (Reg EDI); (* move the current cell value to RDI for output *)
     call_reg RBX
-  ], Ast.IoOutput
+  ]
 
-let compile_input prev_io =
-  (match prev_io with
-   | Ast.NoIO -> [
+let compile_input () =[
        mov (imm 0) (Reg RAX); (* syscall number for sys_read *)
        mov (imm 0) (Reg RDI); (* file descriptor 0 (stdin) *)
        mov (imm 1) (Reg RDX); (* number of bytes to read *)
+       lea RSI pointer_addr;
+       syscall ()
      ]
-   | Ast.IoOutput 
-   | Ast.MixedIO -> [
-       mov (imm 0) (Reg RAX); (* syscall number for sys_read *)
-       mov (imm 0) (Reg RDI); (* file descriptor 0 (stdin) *)
-     ]
-   | Ast.IoInput -> []) @ [
-    lea RSI pointer_addr;
-    syscall ()
-  ], Ast.IoInput
 
 
 let compile (prog: Ast.ast) =
-  let rec aux ((count, check_overflow, prev_io) as acc) = function
+  let rec aux ((count, check_overflow) as acc) = function
     | Ast.Add n ->
       [ add ~scale:Byte (imm n) (Mem pointer_addr) ], acc
     | Ast.Sub n ->
@@ -221,31 +212,31 @@ let compile (prog: Ast.ast) =
     | Ast.Right n ->
       compile_right_instr count check_overflow n, ((count + n) mod 30000, check_overflow)
     | Ast.Output ->
-      let (output_instr, new_prev_io) = compile_output prev_io in
-      output_instr, (count, check_overflow, new_prev_io)
+      let output_instr = compile_output () in
+      output_instr, (count, check_overflow)
     | Ast.Input ->
-      let (input_instr, new_prev_io) = compile_input prev_io in
-      input_instr, (count, check_overflow, new_prev_io)
+      let input_instr = compile_input () in
+      input_instr, (count, check_overflow)
     | Ast.ZeroCell ->
-      [ mov ~scale:Byte (imm 0) (Mem pointer_addr) ], (count, check_overflow, prev_io)
+      [ mov ~scale:Byte (imm 0) (Mem pointer_addr) ], (count, check_overflow)
     | Ast.AddMultCellToLeft multipliers ->
-      compile_copy_mult_cell_to_left count check_overflow multipliers, (count, check_overflow, prev_io)
+      compile_copy_mult_cell_to_left count check_overflow multipliers, (count, check_overflow)
     | Ast.AddMultCellToRight multipliers ->
-      compile_copy_mult_cell_to_right count check_overflow multipliers, (count, check_overflow, prev_io)
+      compile_copy_mult_cell_to_right count check_overflow multipliers, (count, check_overflow)
     | Ast.Program (_,instrs) ->
-      let (body, _, _, _) = List.fold_left (fun (body, count, check_overflow, prev_io) element ->
-          let (new_body, (new_count, new_overflow, new_prev_io)) = aux (count, check_overflow, prev_io) element in
-          (body @ new_body, new_count, new_overflow || check_overflow, new_prev_io)
-        ) ([], count, check_overflow, Ast.NoIO) instrs in
-      body, (count, check_overflow, prev_io)
-    | Ast.Loop (balance, _, last_io, body) ->
+      let (body, _, _) = List.fold_left (fun (body, count, check_overflow) element ->
+          let (new_body, (new_count, new_overflow)) = aux (count, check_overflow) element in
+          (body @ new_body, new_count, new_overflow || check_overflow)
+        ) ([], count, check_overflow) instrs in
+      body, (count, check_overflow)
+    | Ast.Loop (balance, _, body) ->
       let start_label = fresh_label () in
       let end_label = start_label ^ "_end" in
       let check_overflow = check_overflow || should_check_overflow balance in
-      let (body, _, _, _) = List.fold_left (fun (body, count, check_overflow, prev_io) element -> 
-          let (new_body, (new_count, new_overflow, prev_io)) = aux (count, check_overflow, prev_io) element in
-          (body @ new_body, new_count, new_overflow, prev_io)
-        ) ([], count, check_overflow, Ast.join_io last_io prev_io) body in
+      let (body, _, _) = List.fold_left (fun (body, count, check_overflow) element -> 
+          let (new_body, (new_count, new_overflow)) = aux (count, check_overflow) element in
+          (body @ new_body, new_count, new_overflow)
+        ) ([], count, check_overflow) body in
       [
         label start_label;
         cmp ~scale:Byte (imm 0) (Mem pointer_addr);
@@ -255,7 +246,7 @@ let compile (prog: Ast.ast) =
       @ [
         jmp start_label;
         label end_label;
-      ], (count, check_overflow, Ast.join_io last_io prev_io)
+      ], (count, check_overflow)
   in
   let function_begin = [
     push (Reg R12);
@@ -275,7 +266,7 @@ let compile (prog: Ast.ast) =
     pop (Reg R12);
     ret ();
   ] in
-  let (body, _) = aux (0, false, Ast.NoIO) prog in
+  let (body, _) = aux (0, false) prog in
   function_begin @ body @ function_end
 
 
