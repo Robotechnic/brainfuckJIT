@@ -18,7 +18,7 @@ let signmod a b =
   let res = a mod b in
   if res < 0 then res + b else res
 
-let interpret ?(terminal_mode=true) ~memory bf=
+let interpret ?(terminal_mode=true) ?(output_function=print_char) ~memory bf=
   let rec exec pointer = function
     | Ast.Add n ->
       memory.(pointer) <- (memory.(pointer) + n) mod 256;
@@ -31,7 +31,7 @@ let interpret ?(terminal_mode=true) ~memory bf=
     | Ast.Left n ->
       signmod (pointer - n) (Array.length memory)
     | Ast.Output ->
-      print_char (Char.chr memory.(pointer));
+      output_function (Char.chr memory.(pointer));
       pointer
     | Ast.ZeroCell ->
       memory.(pointer) <- 0;
