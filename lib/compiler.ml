@@ -35,11 +35,10 @@ type overflow_strategy =
 
 
 let overflow_strategy check_overflow count n =
-  let count = count mod 30000 in
   if not check_overflow then
     if count + n < 0 then
       WrapAround
-    else if count + n > 299999 then
+    else if count + n > 29999 then
       WrapAround
     else
       Nothing
@@ -85,7 +84,7 @@ let compile_right_instr count check_overflow n =
     ]
   | WrapAround ->
     [
-      add ~scale:Qword (imm (30000 - n)) pointer; (* wrap around because we know it will exceed 30000 *)
+      sub ~scale:Qword (imm (30000 - n)) pointer; (* wrap around because we know it will exceed 30000 *)
     ]
   | Nothing ->
     [
@@ -218,9 +217,9 @@ let compile (prog: Ast.ast) =
     | Ast.Sub n ->
       [ sub ~scale:Byte (imm n) (Mem pointer_addr) ], acc
     | Ast.Left n ->
-      compile_left_instr count check_overflow n, (count - n, check_overflow, prev_io)
+      compile_left_instr count check_overflow n, (Utils.signmod (count - n) 30000, check_overflow)
     | Ast.Right n ->
-      compile_right_instr count check_overflow n, (count + n, check_overflow, prev_io)
+      compile_right_instr count check_overflow n, ((count + n) mod 30000, check_overflow)
     | Ast.Output ->
       let (output_instr, new_prev_io) = compile_output prev_io in
       output_instr, (count, check_overflow, new_prev_io)
