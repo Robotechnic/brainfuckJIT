@@ -48,42 +48,51 @@ let with_stdin_stdout_capture input_string f =
   let old_stdout = Unix.dup Unix.stdout in
   
   try
-    (* Write input to stdin pipe *)
     let _ = Unix.write stdin_write (Bytes.of_string input_string) 0 (String.length input_string) in
     Unix.close stdin_write;
     
-    (* Redirect stdin and stdout *)
     Unix.dup2 stdin_read Unix.stdin;
     Unix.dup2 stdout_write Unix.stdout;
     
-    (* Run the function *)
     let result = f () in
-
-    Unix.close stdin_read;
+    
+    flush_all ();
+    
     Unix.close stdout_write;
     
-    (* Restore original stdin and stdout *)
     Unix.dup2 old_stdin Unix.stdin;
     Unix.dup2 old_stdout Unix.stdout;
     
-    (* Read captured stdout *)
-    let buffer = Bytes.create 4096 in
-    let bytes_read = Unix.read stdout_read buffer 0 4096 in
+    let rec read_all_output acc =
+      try
+        let buffer = Bytes.create 4096 in
+        let bytes_read = Unix.read stdout_read buffer 0 4096 in
+        if bytes_read = 0 then acc
+        else 
+          let chunk = Bytes.sub_string buffer 0 bytes_read in
+          read_all_output (acc ^ chunk)
+      with
+      | Unix.Unix_error (Unix.EAGAIN, _, _) -> acc
+      | Unix.Unix_error (Unix.EWOULDBLOCK, _, _) -> acc
+    in
+    let output = read_all_output "" in
+    
+    Unix.close stdin_read;
     Unix.close stdout_read;
-    let output = Bytes.sub_string buffer 0 bytes_read in
+    Unix.close old_stdin;
+    Unix.close old_stdout;
     
     (result, output)
       
   with e ->
-    (* Cleanup on exception *)
     (try Unix.close stdin_write with _ -> ());
     (try Unix.close stdin_read with _ -> ());
     (try Unix.close stdout_write with _ -> ());
     (try Unix.close stdout_read with _ -> ());
-    Unix.dup2 old_stdin Unix.stdin;
-    Unix.dup2 old_stdout Unix.stdout;
-    Unix.close old_stdin;
-    Unix.close old_stdout;
+    (try Unix.dup2 old_stdin Unix.stdin with _ -> ());
+    (try Unix.dup2 old_stdout Unix.stdout with _ -> ());
+    (try Unix.close old_stdin with _ -> ());
+    (try Unix.close old_stdout with _ -> ());
     raise e
 
 
@@ -93,15 +102,14 @@ let interpreted__optimized_compare ?(input="") code =
   
   let interpreted_memory = Array.make 30000 0 in
   let interpreted_output = snd @@ with_stdin_stdout_capture input (fun () ->
-    BrainfuckCompiler.Interpreter.interpret ~input_function:(make_input_function input) ~memory:interpreted_memory ast) in
+    BrainfuckCompiler.Interpreter.interpret ~terminal_mode:false ~memory:interpreted_memory ast) in
 
   let optimized_memory = Array.make 30000 0 in
   let optimized_output = snd @@ with_stdin_stdout_capture input (fun () ->
-    BrainfuckCompiler.Interpreter.interpret ~input_function:(make_input_function input) ~memory:interpreted_memory ast) inoptimized_memory optimized) in
+    BrainfuckCompiler.Interpreter.interpret ~terminal_mode:false ~memory:optimized_memory optimized) in
     
   if interpreted_output <> optimized_output then
     Format.eprintf "Output differs: Interpreted: %a, Optimized: %a@." BrainfuckCompiler.Utils.pp_string_hex interpreted_output BrainfuckCompiler.Utils.pp_string_hex optimized_output;
-
 
   let interpreted_memory = Array.map Char.chr interpreted_memory in
   let optimized_memory = Array.map Char.chr optimized_memory in
@@ -112,7 +120,7 @@ let interpreted__compiled_compare ?(input="") code =
   
   let interpreted_memory = Array.make 30000 0 in
   let interpreted_output = snd @@ with_stdin_stdout_capture input (fun () ->
-    BrainfuckCompiler.Interpreter.interpret ~input_function:(make_input_function input) ~memory:interpreted_memory ast) in
+    BrainfuckCompiler.Interpreter.interpret ~terminal_mode:false ~memory:interpreted_memory ast) in
   
   let compiled = BrainfuckCompiler.Compiler.compile ast in
   let (compiled_memory, compiled_output) = with_stdin_stdout_capture input (fun () ->
