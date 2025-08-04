@@ -13,11 +13,10 @@ external get : t -> int -> char = "caml_executable_array_get"
 external clear : t -> unit = "caml_executable_array_clear"
 external set_executable : t -> bool = "caml_executable_array_set_executable"
 
-external execute : t -> (char, Bigarray.int8_unsigned_elt, Bigarray.c_layout) Bigarray.Array1.t = "caml_executable_array_run_function"
+external execute : t -> bool -> (char, Bigarray.int8_unsigned_elt, Bigarray.c_layout) Bigarray.Array1.t = "caml_executable_array_run_function"
 
-let execute array : unit -> (char, Bigarray.int8_unsigned_elt, Bigarray.c_layout) Bigarray.Array1.t =
-  fun () ->
-    execute array
+let execute ?(flush_output = false) array () =
+  execute array flush_output
 
 let iter f (array: t) =
   let len = length array in

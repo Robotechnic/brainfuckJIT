@@ -42,10 +42,11 @@ val set_executable : t -> bool
 	and [false] if it was already executable.
 *)
 
-val execute : t -> unit -> (char, Bigarray.int8_unsigned_elt, Bigarray.c_layout) Bigarray.Array1.t
+val execute : ?flush_output:bool -> t -> unit -> (char, Bigarray.int8_unsigned_elt, Bigarray.c_layout) Bigarray.Array1.t
 (** 
 	Execute the function stored in the executable array.
 	If the array is not executable, it also set the executable status to [true].
+	If [flush_output] is [true], it flushes the output after execution.
 *)
 
 val iter : (char -> unit) -> t -> unit

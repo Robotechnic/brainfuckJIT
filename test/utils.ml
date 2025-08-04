@@ -124,7 +124,7 @@ let interpreted__compiled_compare ?(input="") code =
   
   let compiled = BrainfuckCompiler.Compiler.compile ast in
   let (compiled_memory, compiled_output) = with_stdin_stdout_capture input (fun () ->
-    ExecutableArray.execute (BrainfuckCompiler.Encoder.encode_asm compiled) ()) in
+    ExecutableArray.execute ~flush_output:true (BrainfuckCompiler.Encoder.encode_asm compiled) ()) in
     
   if interpreted_output <> compiled_output then
     Format.eprintf "Output differs: Interpreted: %a, Compiled: %a@." BrainfuckCompiler.Utils.pp_string_hex interpreted_output BrainfuckCompiler.Utils.pp_string_hex compiled_output;
@@ -141,9 +141,9 @@ let compiled__optimized_compare ?(input="") code =
   let optimized = BrainfuckCompiler.Compiler.compile optimized in
 
   let (compiled_memory, compiled_output) = with_stdin_stdout_capture input (fun () ->
-    ExecutableArray.execute (BrainfuckCompiler.Encoder.encode_asm compiled) ()) in
+    ExecutableArray.execute ~flush_output:true  (BrainfuckCompiler.Encoder.encode_asm compiled) ()) in
   let (optimized_memory, optimized_output) = with_stdin_stdout_capture input (fun () ->
-    ExecutableArray.execute (BrainfuckCompiler.Encoder.encode_asm optimized) ()) in
+    ExecutableArray.execute ~flush_output:true  (BrainfuckCompiler.Encoder.encode_asm optimized) ()) in
 
   if compiled_output <> optimized_output then
     Format.eprintf "Output differs: Compiled: %a, Optimized: %a@." BrainfuckCompiler.Utils.pp_string_hex compiled_output BrainfuckCompiler.Utils.pp_string_hex optimized_output;
