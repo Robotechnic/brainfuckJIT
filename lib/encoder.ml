@@ -321,26 +321,26 @@ let add scale src dst =
   | Mem m as mem_src, Reg rdst -> (
       match scale with
       | Some Byte ->
-        encode_instr_prefix ~reg:rdst ~rm:mem_src ~opcode:[0x00] |>> encode_operands_reg_mem ~reg:rdst m
+        encode_instr_prefix ~reg:rdst ~rm:mem_src ~opcode:[0x02] |>> encode_operands_reg_mem ~reg:rdst m
       | Some Word ->
-        encode_instr_prefix ~prefix:0x66 ~reg:rdst ~rm:mem_src ~opcode:[0x01] |>> encode_operands_reg_mem ~reg:rdst m
+        encode_instr_prefix ~prefix:0x66 ~reg:rdst ~rm:mem_src ~opcode:[0x03] |>> encode_operands_reg_mem ~reg:rdst m
       | Some Dword ->
-        encode_instr_prefix ~reg:rdst ~rm:mem_src ~opcode:[0x01] |>> encode_operands_reg_mem ~reg:rdst m
+        encode_instr_prefix ~reg:rdst ~rm:mem_src ~opcode:[0x03] |>> encode_operands_reg_mem ~reg:rdst m
       | Some Qword ->
-        encode_instr_prefix ~x64:true ~reg:rdst ~rm:mem_src ~opcode:[0x01] |>> encode_operands_reg_mem ~reg:rdst m
+        encode_instr_prefix ~x64:true ~reg:rdst ~rm:mem_src ~opcode:[0x03] |>> encode_operands_reg_mem ~reg:rdst m
       | None ->
         assert false
     )
   | Reg rsrc, (Mem m as mem_dst) -> (
       match scale with
       | Some Byte ->
-        encode_instr_prefix ~reg:rsrc ~rm:mem_dst ~opcode:[0x02] |>> encode_operands_reg_mem ~reg:rsrc m
+        encode_instr_prefix ~reg:rsrc ~rm:mem_dst ~opcode:[0x00] |>> encode_operands_reg_mem ~reg:rsrc m
       | Some Word ->
-        encode_instr_prefix ~prefix:0x66 ~reg:rsrc ~rm:mem_dst ~opcode:[0x03] |>> encode_operands_reg_mem ~reg:rsrc m
+        encode_instr_prefix ~prefix:0x66 ~reg:rsrc ~rm:mem_dst ~opcode:[0x01] |>> encode_operands_reg_mem ~reg:rsrc m
       | Some Dword ->
-        encode_instr_prefix ~reg:rsrc ~rm:mem_dst ~opcode:[0x03] |>> encode_operands_reg_mem ~reg:rsrc m
+        encode_instr_prefix ~reg:rsrc ~rm:mem_dst ~opcode:[0x01] |>> encode_operands_reg_mem ~reg:rsrc m
       | Some Qword ->
-        encode_instr_prefix ~x64:true ~reg:rsrc ~rm:mem_dst ~opcode:[0x03] |>> encode_operands_reg_mem ~reg:rsrc m
+        encode_instr_prefix ~x64:true ~reg:rsrc ~rm:mem_dst ~opcode:[0x01] |>> encode_operands_reg_mem ~reg:rsrc m
       | None ->
         assert false
     )
@@ -418,26 +418,26 @@ let sub scale src dst =
   | Mem mrsc as mem_src, Reg rdst -> (
       match scale with
       | Some Byte ->
-        encode_instr_prefix ~reg:rdst ~rm:mem_src~opcode:[0x28] |>> encode_operands_reg_mem ~reg:rdst mrsc
+        encode_instr_prefix ~reg:rdst ~rm:mem_src~opcode:[0x2A] |>> encode_operands_reg_mem ~reg:rdst mrsc
       | Some Word ->
-        encode_instr_prefix ~prefix:0x66 ~reg:rdst ~rm:mem_src~opcode:[0x29] |>> encode_operands_reg_mem ~reg:rdst mrsc
+        encode_instr_prefix ~prefix:0x66 ~reg:rdst ~rm:mem_src~opcode:[0x2B] |>> encode_operands_reg_mem ~reg:rdst mrsc
       | Some Dword ->
-        encode_instr_prefix ~reg:rdst ~rm:mem_src~opcode:[0x29] |>> encode_operands_reg_mem ~reg:rdst mrsc
+        encode_instr_prefix ~reg:rdst ~rm:mem_src~opcode:[0x2B] |>> encode_operands_reg_mem ~reg:rdst mrsc
       | Some Qword ->
-        encode_instr_prefix ~x64:true ~reg:rdst ~rm:mem_src~opcode:[0x29] |>> encode_operands_reg_mem ~reg:rdst mrsc
+        encode_instr_prefix ~x64:true ~reg:rdst ~rm:mem_src~opcode:[0x2B] |>> encode_operands_reg_mem ~reg:rdst mrsc
       | None ->
         assert false
     )
   | Reg rsrc, (Mem mdst as mem_dst) -> (
       match scale with
       | Some Byte ->
-        encode_instr_prefix ~reg:rsrc ~rm:mem_dst ~opcode:[0x2A] |>> encode_operands_reg_mem ~reg:rsrc mdst
+        encode_instr_prefix ~reg:rsrc ~rm:mem_dst ~opcode:[0x28] |>> encode_operands_reg_mem ~reg:rsrc mdst
       | Some Word ->
-        encode_instr_prefix ~prefix:0x66 ~reg:rsrc ~rm:mem_dst ~opcode:[0x2B] |>> encode_operands_reg_mem ~reg:rsrc mdst
+        encode_instr_prefix ~prefix:0x66 ~reg:rsrc ~rm:mem_dst ~opcode:[0x29] |>> encode_operands_reg_mem ~reg:rsrc mdst
       | Some Dword ->
-        encode_instr_prefix ~reg:rsrc ~rm:mem_dst ~opcode:[0x2B] |>> encode_operands_reg_mem ~reg:rsrc mdst
+        encode_instr_prefix ~reg:rsrc ~rm:mem_dst ~opcode:[0x29] |>> encode_operands_reg_mem ~reg:rsrc mdst
       | Some Qword ->
-        encode_instr_prefix ~x64:true ~reg:rsrc ~rm:mem_dst ~opcode:[0x2B] |>> encode_operands_reg_mem ~reg:rsrc mdst
+        encode_instr_prefix ~x64:true ~reg:rsrc ~rm:mem_dst ~opcode:[0x29] |>> encode_operands_reg_mem ~reg:rsrc mdst
       | None ->
         assert false
     )
