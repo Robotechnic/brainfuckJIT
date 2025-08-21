@@ -48,19 +48,11 @@ let interpret ?(terminal_mode=true) ?(output_function=print_char) ~memory bf=
           ptr
       in
       loop pointer
-    | Ast.AddMultCellToLeft lst ->
+    | Ast.AddMultCell lst ->
       let curr_val = memory.(pointer) in
       List.iter (fun (dst, multiplier) ->
-        let idx = Utils.signmod (pointer - dst) (Array.length memory) in
-        memory.(idx) <- abs (memory.(idx) + multiplier * curr_val)
-      ) lst;
-      memory.(pointer) <- 0;
-      pointer
-    | Ast.AddMultCellToRight lst ->
-      let curr_val = memory.(pointer) in
-      List.iter (fun (dst, multiplier) ->
-        let idx = (pointer + dst) mod Array.length memory in
-        memory.(idx) <- abs (memory.(idx) + multiplier * curr_val);
+        let idx = Utils.signmod (pointer + dst) (Array.length memory) in
+        memory.(idx) <- Utils.signmod (memory.(idx) + multiplier * curr_val) 256
       ) lst;
       memory.(pointer) <- 0;
       pointer

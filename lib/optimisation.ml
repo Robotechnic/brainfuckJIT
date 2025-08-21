@@ -16,7 +16,7 @@ let rec is_a_copy acc offset = function
   | Right r :: Sub n :: rest, OptiAddMultCellToRight ->
     is_a_copy ((offset + r, -n) :: acc) (offset + r) (rest, OptiAddMultCellToRight)
   | Left _ :: Sub 1 :: [], OptiAddMultCellToRight ->
-    Some (AddMultCellToRight (List.rev acc))
+    Some (AddMultCell (List.rev acc))
     
 
   | Left l :: Add n :: rest, OptiNone
@@ -26,7 +26,7 @@ let rec is_a_copy acc offset = function
   | Left l :: Sub n :: rest, OptiAddMultCellToLeft ->
     is_a_copy ((offset + l, -n) :: acc) (offset + l) (rest, OptiAddMultCellToLeft)
   | Right _ :: Sub 1 :: [], OptiAddMultCellToLeft ->
-    Some (AddMultCellToLeft (List.rev acc))
+    Some (AddMultCell (List.rev acc))
     
   | Sub 1 :: (Right _ :: _ as rest), OptiNone
   | Sub 1 :: (Right _ :: _ as rest), OptiAddMultCellToRightReversed ->
@@ -36,17 +36,17 @@ let rec is_a_copy acc offset = function
   | Right r :: Sub n :: rest, OptiAddMultCellToRightReversed ->
     is_a_copy ((offset + r, -n) :: acc) (offset + r) (rest, OptiAddMultCellToRightReversed)
   | [Left _], OptiAddMultCellToRightReversed ->
-    Some (AddMultCellToRight (List.rev acc))
+    Some (AddMultCell (List.rev acc))
 
   | Sub 1 :: (Left _ :: _ as rest), OptiNone
   | Sub 1 :: (Left _ :: _ as rest), OptiAddMultCellToLeftReversed ->
     is_a_copy acc offset (rest, OptiAddMultCellToLeftReversed)
   | Left l :: Add n :: rest, OptiAddMultCellToLeftReversed ->
-    is_a_copy ((offset + l, n) :: acc) (offset + l) (rest, OptiAddMultCellToLeftReversed)
+    is_a_copy ((offset - l, n) :: acc) (offset - l) (rest, OptiAddMultCellToLeftReversed)
   | Left l :: Sub n :: rest, OptiAddMultCellToLeftReversed ->
-    is_a_copy ((offset + l, -n) :: acc) (offset + l) (rest, OptiAddMultCellToLeftReversed)
+    is_a_copy ((offset - l, -n) :: acc) (offset - l) (rest, OptiAddMultCellToLeftReversed)
   | [Right _], OptiAddMultCellToLeftReversed ->
-    Some (AddMultCellToLeft (List.rev acc))
+    Some (AddMultCell (List.rev acc))
 
   | _ -> None
 

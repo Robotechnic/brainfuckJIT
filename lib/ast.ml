@@ -30,8 +30,7 @@ type ast =
   | Sub of int
   | Loop of balance * int * ast list
   | ZeroCell
-  | AddMultCellToLeft of (int * int) list
-  | AddMultCellToRight of (int * int) list
+  | AddMultCell of (int * int) list
   | Input
   | Output
 
@@ -53,11 +52,7 @@ let rec pp fmt ast =
   | Input -> Format.fprintf fmt "Input"
   | Output -> Format.fprintf fmt "Output"
   | ZeroCell -> Format.fprintf fmt "ZeroCell"
-  | AddMultCellToLeft lst ->
-    Format.fprintf fmt "AddMultCellToLeft @[<hov 1>%a@]"
-      (Format.pp_print_list ~pp_sep:Format.pp_print_space
-         (fun fmt (src, dst) -> Format.fprintf fmt "(-%d × %d)" src dst)) lst
-  | AddMultCellToRight lst ->
-    Format.fprintf fmt "AddMultCellToRight @[<hov 1>%a@]"
+  | AddMultCell lst ->
+    Format.fprintf fmt "AddMultCell @[<hov 1>%a@]"
       (Format.pp_print_list ~pp_sep:Format.pp_print_space
          (fun fmt (src, dst) -> Format.fprintf fmt "(%d × %d)" src dst)) lst

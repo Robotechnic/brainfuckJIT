@@ -168,21 +168,16 @@ let compile_op_cell_to_right count check_overflow n m (op: ?scale:scale -> value
     apply [op] between the current cell and another right cell. This operation is destructive, the base cell is set to 0.
 *)
 
-let compile_copy_mult_cell_to_left count check_overflow multipliers =
+let compile_copy_mult_cell count check_overflow multipliers =
   let rec aux acc = function
     | [] -> acc
     | (n, m) :: rest ->
       let op = if m > 0 then add else sub in
-      aux (compile_op_cell_to_left count check_overflow n (abs m) op @ acc) rest
-  in
-    aux [] multipliers @ [mov ~scale:Byte (imm 0) (Mem pointer_addr)]
-
-let compile_copy_mult_cell_to_right count check_overflow multipliers =
-  let rec aux acc = function
-    | [] -> acc
-    | (n, m) :: rest ->
-      let op = if m > 0 then add else sub in
-      aux (compile_op_cell_to_right count check_overflow n (abs m) op @ acc) rest
+      let compiled = if n < 0 then
+        compile_op_cell_to_left count check_overflow (-n) (abs m) op
+      else
+        compile_op_cell_to_right count check_overflow n (abs m) op in
+      aux (compiled @ acc) rest
   in
     aux [] multipliers @ [mov ~scale:Byte (imm 0) (Mem pointer_addr)]
 
@@ -219,10 +214,8 @@ let compile (prog: Ast.ast) =
       input_instr, (count, check_overflow)
     | Ast.ZeroCell ->
       [ mov ~scale:Byte (imm 0) (Mem pointer_addr) ], (count, check_overflow)
-    | Ast.AddMultCellToLeft multipliers ->
-      compile_copy_mult_cell_to_left count check_overflow multipliers, (count, check_overflow)
-    | Ast.AddMultCellToRight multipliers ->
-      compile_copy_mult_cell_to_right count check_overflow multipliers, (count, check_overflow)
+    | Ast.AddMultCell multipliers ->
+      compile_copy_mult_cell count check_overflow multipliers, (count, check_overflow)
     | Ast.Program (_,instrs) ->
       let (body, _, _) = List.fold_left (fun (body, count, check_overflow) element ->
           let (new_body, (new_count, new_overflow)) = aux (count, check_overflow) element in
