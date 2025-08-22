@@ -21,10 +21,10 @@ let rec is_a_copy acc offset = function
 
   | Left l :: Add n :: rest, OptiNone
   | Left l :: Add n :: rest, OptiAddMultCellToLeft ->
-    is_a_copy ((offset + l, n) :: acc) (offset + l) (rest, OptiAddMultCellToLeft)
+    is_a_copy ((offset - l, n) :: acc) (offset - l) (rest, OptiAddMultCellToLeft)
   | Left l :: Sub n :: rest, OptiNone
   | Left l :: Sub n :: rest, OptiAddMultCellToLeft ->
-    is_a_copy ((offset + l, -n) :: acc) (offset + l) (rest, OptiAddMultCellToLeft)
+    is_a_copy ((offset - l, -n) :: acc) (offset - l) (rest, OptiAddMultCellToLeft)
   | Right _ :: Sub 1 :: [], OptiAddMultCellToLeft ->
     Some (AddMultCell (List.rev acc))
     
