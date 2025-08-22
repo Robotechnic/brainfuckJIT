@@ -168,14 +168,16 @@ let is_64bit_mode instr =
 
 
 let is_stack_related_reg = function
-  | RSP | ESP | SP | RBP | EBP | BP -> true
+  | RSP | ESP | SP | RBP | EBP | BP 
+  | R12 | R12D | R12W | R12B
+  | R13 | R13D | R13W | R13B -> true
   | _ -> false
 
 let is_stack_reg = function
   | RSP | ESP | SP -> true
   | _ -> false
 
-let make_memory_address ?index ?scale ?displacement ?base () =
+let make_memory_address ?base ?index ?scale ?displacement () =
   match base, index, scale, displacement with
   | Some b, None, None, None
   | Some b, None, None, Some _ -> RegAddr (b, displacement)

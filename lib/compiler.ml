@@ -100,7 +100,7 @@ let optional_multiply reg m =
     imul3 ~scale:Byte reg (Reg reg) (imm m)
 
 let compile_op_cell_to_left count check_overflow n m (op: ?scale:scale -> value -> value -> instr) =
-  let strategy = overflow_strategy check_overflow count n in
+  let strategy = overflow_strategy check_overflow count (-n) in
   match strategy with
   | Check ->
     let add_label = fresh_label () in

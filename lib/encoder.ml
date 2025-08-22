@@ -195,7 +195,7 @@ let encode_operands_reg_mem ?reg ?ext (mem: Asm.memory_address) =
       | Asm.RegAddr (base, disp) ->
         if Asm.is_stack_related_reg base then
           encode_modrm (displacement_Mod disp) reg_field 0b100,
-          Option.some @@ encode_SIB ~base (), 
+          Option.some @@ encode_SIB ~base (),
           disp
         else
           encode_modrm (displacement_Mod disp) reg_field (encode_reg base),
