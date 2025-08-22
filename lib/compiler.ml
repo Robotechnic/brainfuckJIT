@@ -99,20 +99,19 @@ let optional_multiply reg m =
   else
     imul3 ~scale:Byte reg (Reg reg) (imm m)
 
-let compile_op_cell count check_overflow n m (op: ?scale:scale -> value -> value -> instr) =
-  let strategy = overflow_strategy check_overflow count n in
+let compile_op_cell count check_overflow relative_cell multiplier (op: ?scale:scale -> value -> value -> instr) =
+  let strategy = overflow_strategy check_overflow count relative_cell in
   let cursor, displacement, reg = match strategy with
       | Check ->
         let add_label = fresh_label () in
-        (if n < 0 then [
+        [
           mov (Reg R12) (Reg R15);
-          sub ~scale:Qword (imm n) (Reg R15);
+          add ~scale:Qword (imm relative_cell) (Reg R15);
+        ] @ (if relative_cell < 0 then [
           jcc GREATER_EQUAL add_label;
           add ~scale:Qword (imm 30000) (Reg R15);
           label add_label;
         ] else [
-          mov (Reg R12) (Reg R15);
-          add ~scale:Qword (imm n) (Reg R15);
           cmp ~scale:Qword (imm 30000) (Reg R15);
           jcc LESS add_label;
           sub ~scale:Qword (imm 30000) (Reg R15);
@@ -120,14 +119,14 @@ let compile_op_cell count check_overflow n m (op: ?scale:scale -> value -> value
         ]), None, R15
       | WrapAround ->
         [
-          lea R15 @@ make_memory_address ~base:R12 ~displacement:(Utils.sign n * (-1) * (30000 - abs n)) ();
+          lea R15 @@ make_memory_address ~base:R12 ~displacement:(Utils.sign relative_cell * (-1) * (30000 - abs relative_cell)) ();
         ], None, R15
       | Nothing ->
-        [], Some n, R12
+        [], Some relative_cell, R12
   in
   cursor @ [
     mov ~scale:Byte (Mem pointer_addr) (Reg R13B);
-    optional_multiply R13 m;
+    optional_multiply R13 multiplier;
     op ~scale:Byte (Reg R13B) (Mem (make_memory_address ~base:R14 ~index:reg ?displacement ()));
   ]
 (**
@@ -138,9 +137,9 @@ let compile_op_cell count check_overflow n m (op: ?scale:scale -> value -> value
 let compile_copy_mult_cell count check_overflow multipliers =
   let rec aux acc = function
     | [] -> acc
-    | (n, m) :: rest ->
-      let op = if m > 0 then add else sub in
-      let compiled = compile_op_cell count check_overflow n (abs m) op in
+    | (relative_cell, multiplier) :: rest ->
+      let op = if multiplier > 0 then add else sub in
+      let compiled = compile_op_cell count check_overflow relative_cell (abs multiplier) op in
       aux (compiled @ acc) rest
   in
     aux [] multipliers @ [mov ~scale:Byte (imm 0) (Mem pointer_addr)]

@@ -6,6 +6,13 @@ let tests = [
   "left_sub'", "++++[-<->].<.";
   "duplicate_right", "++++[>+>+<<-].>.>.";
   "duplicate_left", "++++[<+<+>>-].<.<.";
+  "unsure_wrap_right_add", "[>]++++>+++<[>+<-].>.";
+  "unsure_wrap_right_sub", "[>]++++>+++<[>-<-].>.";
+  "unsure_wrap_left_add", "[>]++++>+++[-<+>].>.<<.";
+  "unsure_wrap_left_sub", "[>]++++>+++[-<->].<.";
+  "unsure_wrap_left_sub'", "[>]++++[-<->].<.";
+  "unsure_wrap_duplicate_right", "[>]++++[>+>+<<-].>.>.";
+  "unsure_wrap_duplicate_left", "[>]++++[<+<+>>-].<.<.";
 ]
 
 let tests = 
