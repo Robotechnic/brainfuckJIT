@@ -14,6 +14,8 @@ let signmod a b =
   let res = a mod b in
   if res < 0 then res + b else res
 
+let sign n = if n < 0 then -1 else if n > 0 then 1 else 0
+
 let pp_hex_char fmt c =
   Format.fprintf fmt "0x%02X" (Char.code c)
 
