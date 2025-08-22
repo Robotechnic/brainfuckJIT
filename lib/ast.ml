@@ -55,4 +55,4 @@ let rec pp fmt ast =
   | AddMultCell lst ->
     Format.fprintf fmt "AddMultCell @[<hov 1>%a@]"
       (Format.pp_print_list ~pp_sep:Format.pp_print_space
-         (fun fmt (src, dst) -> Format.fprintf fmt "(%d × %d)" src dst)) lst
+         (fun fmt (src, dst) -> Format.fprintf fmt "(%d <- × %d)" src dst)) lst

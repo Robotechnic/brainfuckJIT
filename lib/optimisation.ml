@@ -1,58 +1,32 @@
 open Ast
 
 
-type balanced_optimisation = 
-  | OptiNone
-  | OptiAddMultCellToRight
-  | OptiAddMultCellToLeft
-  | OptiAddMultCellToRightReversed
-  | OptiAddMultCellToLeftReversed
 
-let rec is_a_copy acc offset = function
-  | Right r :: Add n :: rest, OptiNone
-  | Right r :: Add n :: rest, OptiAddMultCellToRight ->
-    is_a_copy ((offset + r, n) :: acc) (offset + r) (rest, OptiAddMultCellToRight)
-  | Right r :: Sub n :: rest, OptiNone
-  | Right r :: Sub n :: rest, OptiAddMultCellToRight ->
-    is_a_copy ((offset + r, -n) :: acc) (offset + r) (rest, OptiAddMultCellToRight)
-  | Left _ :: Sub 1 :: [], OptiAddMultCellToRight ->
-    Some (AddMultCell (List.rev acc))
-    
-
-  | Left l :: Add n :: rest, OptiNone
-  | Left l :: Add n :: rest, OptiAddMultCellToLeft ->
-    is_a_copy ((offset - l, n) :: acc) (offset - l) (rest, OptiAddMultCellToLeft)
-  | Left l :: Sub n :: rest, OptiNone
-  | Left l :: Sub n :: rest, OptiAddMultCellToLeft ->
-    is_a_copy ((offset - l, -n) :: acc) (offset - l) (rest, OptiAddMultCellToLeft)
-  | Right _ :: Sub 1 :: [], OptiAddMultCellToLeft ->
-    Some (AddMultCell (List.rev acc))
-    
-  | Sub 1 :: (Right _ :: _ as rest), OptiNone
-  | Sub 1 :: (Right _ :: _ as rest), OptiAddMultCellToRightReversed ->
-    is_a_copy acc offset (rest, OptiAddMultCellToRightReversed)
-  | Right r :: Add n :: rest, OptiAddMultCellToRightReversed ->
-    is_a_copy ((offset + r, n) :: acc) (offset + r) (rest, OptiAddMultCellToRightReversed)
-  | Right r :: Sub n :: rest, OptiAddMultCellToRightReversed ->
-    is_a_copy ((offset + r, -n) :: acc) (offset + r) (rest, OptiAddMultCellToRightReversed)
-  | [Left _], OptiAddMultCellToRightReversed ->
-    Some (AddMultCell (List.rev acc))
-
-  | Sub 1 :: (Left _ :: _ as rest), OptiNone
-  | Sub 1 :: (Left _ :: _ as rest), OptiAddMultCellToLeftReversed ->
-    is_a_copy acc offset (rest, OptiAddMultCellToLeftReversed)
-  | Left l :: Add n :: rest, OptiAddMultCellToLeftReversed ->
-    is_a_copy ((offset - l, n) :: acc) (offset - l) (rest, OptiAddMultCellToLeftReversed)
-  | Left l :: Sub n :: rest, OptiAddMultCellToLeftReversed ->
-    is_a_copy ((offset - l, -n) :: acc) (offset - l) (rest, OptiAddMultCellToLeftReversed)
-  | [Right _], OptiAddMultCellToLeftReversed ->
-    Some (AddMultCell (List.rev acc))
-
+let rec optimize_copy acc offset sub_base_cell = function
+  | [] -> (match acc with
+    | [] -> None
+    | _ -> Some (AddMultCell (List.rev acc))
+  )
+  | Right r :: rest ->
+    optimize_copy acc (offset + r) sub_base_cell rest
+  | Left l :: rest ->
+    optimize_copy acc (offset - l) sub_base_cell rest
+  | Add n :: rest ->
+    if offset <> 0 then
+      optimize_copy ((offset, n) :: acc) offset sub_base_cell rest
+    else
+      None
+  | Sub n :: rest ->
+    if offset <> 0 then
+      optimize_copy ((offset, -n) :: acc) offset sub_base_cell  rest
+    else if n = 1 && not sub_base_cell then
+      optimize_copy acc offset true rest
+    else
+      None
   | _ -> None
 
-
-let optimise_balanceed_loops loop =
-  is_a_copy [] 0 (loop, OptiNone)
+let optimise_balanced_loops =
+  optimize_copy [] 0 false
 
 let optimise ast =
   let rec aux acc = function
@@ -60,7 +34,7 @@ let optimise ast =
     | Loop (_, _, [Sub n]) :: rest when n = 1 -> 
       aux (ZeroCell::acc)  rest
     | Loop (Balanced, max_amplitude, stmts) :: rest -> (
-      match optimise_balanceed_loops stmts with
+      match optimise_balanced_loops stmts with
       | None -> 
         let new_stmt = aux [] stmts in
         aux (Loop (Balanced, max_amplitude, new_stmt) :: acc) rest
