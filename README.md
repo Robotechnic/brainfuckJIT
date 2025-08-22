@@ -10,5 +10,15 @@ For now, all the samples are from [here](https://brainfuck.org/). They are inclu
 
 ## Optimisations
 
-This is still a WIP and it doesn't work yet because the semantics of some optimisations are not well implemented yet.
-The goal is to get rid of the most loops as possible and to inline the rest of the code as much as possible.
+The program is currently able to optimize the following patterns:
+
+- `[-]` set the cell to zero
+- All the balanced loops that uses a counter decremented by one each iteration (e.g. additions, subtractions, copy,...)
+
+On the Mandelbrot sample this allows for performance improvement when using the JIT but slow down interpreter:
+| Type | Optimized | Time |
+|------|-----------|------|
+| Interpreted | No | ~47s |
+| Interpreted | Yes | ~47.5s |
+| JIT | No | ~5s |
+| JIT | Yes | ~3.8s |
